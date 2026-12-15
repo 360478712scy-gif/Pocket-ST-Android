@@ -1,3 +1,4 @@
+import {profile,opening as firstPage,routeFor,locked,override} from './pocket.book.js';
 import * as st from './script.js';
 import {oai_settings as o,promptManager as pm} from './scripts/openai.js';
 import * as wi from './scripts/world-info.js';
@@ -22,21 +23,42 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 获取更新 · v0.2.0</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 获取更新 · v0.4.0</a>';
 function setup(){
  document.body.classList.remove('reading');
  view.innerHTML='<header>'+brand+(config.ready?btn('cancel','xmark'):'<small>01  /  02</small>')+'</header>'+
  '<div class="wrap"><div class="scene"><span>GEMINI 4H</span><h1>今夜，翻开新篇</h1></div>'+
- '<form id="access" autocomplete="off"><h2>'+(config.ready?'更换中转站':'连接中转站')+'</h2><p>填好这两项，就可以去选角色了。</p>'+
- '<label for="station">中转地址</label><input id="station" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com/v1" required>'+
- '<label for="secret">API Key</label><div class="pass"><input id="secret" type="password" required placeholder="'+(config.ready?'换站需重新填写密钥':'粘贴你的密钥')+'" autocomplete="off" spellcheck="false">'+btn('eye','eye')+'</div>'+
- '<div id="hint">密钥保存在这台手机上。请仅使用可信的中转站。</div><button class="primary" type="submit">下一步，选择角色 '+icon('arrow-right')+'</button></form>'+update+'</div>';
+ '<form id="access" autocomplete="off"><h2>'+(config.ready?'切换连接':'选择连接方式')+'</h2>'+
+ '<div id="providers" role="group" aria-label="连接方式">'+btn('relay','plug',' 中转站')+btn('vertex','cloud',' Vertex AI')+'</div><p id="guide"></p>'+
+ '<div id="relayAddress"><label for="station">中转地址</label><input id="station" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com/v1" required></div>'+
+ '<label for="secret" id="keyLabel">API Key</label><div class="pass"><input id="secret" type="password" required placeholder="'+(config.ready?'换站需重新填写密钥':'粘贴你的密钥')+'" autocomplete="off" spellcheck="false">'+btn('eye','eye')+'</div>'+
+ '<div id="hint">密钥只保存在这台手机上。</div><button class="primary" type="submit">下一步，选择角色 '+icon('arrow-right')+'</button></form>'+update+'</div>';
  $('#station').value=config.url;$('#eye').ariaLabel='显示或隐藏密钥';
+ let provider;
+ const hint=()=>{
+  const saved=provider==='vertex'?config.vertexSaved:config.relaySaved&&$('#station').value.trim()===config.url;
+  $('#secret').required=!saved;
+  $('#secret').placeholder=saved?'已保存，留空继续使用':provider==='vertex'?'粘贴 Google Cloud API Key':'粘贴中转站密钥';
+ };
+ function choose(next){
+  if(provider===next)return;
+  provider=next;
+  const direct=next==='vertex';
+  for(const id of ['relay','vertex'])$('#'+id).setAttribute('aria-pressed',String(next===id));
+  $('#relayAddress').hidden=direct;$('#station').disabled=direct;
+  $('#keyLabel').textContent=direct?'Google Cloud API Key':'API Key';
+  $('#guide').textContent=direct?'直连 Google Vertex AI，使用快捷模式密钥。':'使用支持 Gemini 4H 的 OpenAI 兼容中转站。';
+  $('#hint').textContent=direct?'对话和总结将直接发送至 Google。':'请仅使用可信的中转站。密钥保存在本机。';
+  $('#hint').className='';$('#secret').value='';$('#secret').type='password';$('#eye').innerHTML=icon('eye');hint();
+ }
+ $('#station').oninput=hint;
+ act('#relay',()=>choose('relay'));act('#vertex',()=>choose('vertex'));
+ choose(config.provider||'relay');
  if(config.ready)act('#cancel',gallery);
  act('#eye',()=>{const s=$('#secret');s.type=s.type==='password'?'text':'password';$('#eye').innerHTML=icon(s.type==='password'?'eye':'eye-slash')});
  $('#access').onsubmit=async e=>{
   e.preventDefault();let url=$('#station').value.trim();if(!url.includes('://'))url='https://'+url;
-  try{config=await post('/pocket/config',{url,key:$('#secret').value});gallery()}
+  try{config=await post('/pocket/config',{provider,url:provider==='vertex'?'':url,key:$('#secret').value});gallery()}
   catch(err){$('#hint').textContent=err.message;$('#hint').className='error'}
  };
 }
@@ -69,14 +91,20 @@ async function importCards(files){
 function gallery(){
  hide();document.body.classList.remove('reading');st.setOnlineStatus('Gemini 4H');
  const empty=!st.characters.length;
- view.innerHTML='<header>'+brand+btn('connect','plug',' 中转站')+'</header><div class="wrap"><div class="shelf"><div><h1>我的书架</h1><p>'+(empty?'再导入一张角色卡，就可以开始了。':'轻触封面继续，进度自动保存。')+'</p></div>'+(empty?'<small>02  /  02</small>':btn('addCard','plus',' 导入'))+'</div><div id="books"></div>'+(empty?'<div id="empty">'+icon('book-open')+'<h2>导入第一张角色卡</h2><p>在手机文件中选择原始 PNG、JSON 或 CHARX 文件，可一次选择多张。</p><button id="addCard" class="primary">'+icon('folder-open')+' 选择文件</button></div>':'')+'<p class="tip">只打开信任的卡片。卡内脚本可读取对话和加载外部资源。</p>'+update+'</div>';
+ view.innerHTML='<header>'+brand+btn('connect',config.provider==='vertex'?'cloud':'plug',config.provider==='vertex'?' Vertex AI':' 中转站')+'</header><div class="wrap"><div class="shelf"><div><h1>我的书架</h1><p>'+(empty?'再导入一张角色卡，就可以开始了。':'轻触封面继续，进度自动保存。')+'</p></div>'+(empty?'<small>02  /  02</small>':btn('addCard','plus',' 导入'))+'</div><div id="books"></div>'+(empty?'<div id="empty">'+icon('book-open')+'<h2>导入第一张角色卡</h2><p>在手机文件中选择原始 PNG、JSON 或 CHARX 文件，可一次选择多张。</p><button id="addCard" class="primary">'+icon('folder-open')+' 选择文件</button></div>':'')+btn('recycle','box-archive',' 回收站')+'<p class="tip">只打开信任的卡片。卡内脚本可读取对话和加载外部资源。</p>'+update+'</div>';
+ act('#recycle',recycle);
  act('#connect',()=>{if(!importing)setup()});
  act('#addCard',()=>{if(!importing)upload('.png,.json,.charx',importCards,true)});
  for(const [id,ch] of st.characters.entries()){
   if(!ch)continue;
   const b=document.createElement('button');b.innerHTML='<div class="cover"><img loading="lazy"><span>'+icon('arrow-up-right-from-square')+'</span></div><strong></strong>';
-  b.querySelector('img').src=st.getThumbnailUrl('avatar',ch.avatar);b.querySelector('strong').textContent=ch.name;
-  b.onclick=()=>openBook(id,b);$('#books').append(b)
+  b.querySelector('img').src=st.getThumbnailUrl('avatar',ch.avatar);const spec=profile(ch.data);
+  b.querySelector('strong').textContent=ch.name+(spec?.native?' · 纯爱可选':spec?' · 经典版':'');
+  const row=document.createElement('div');row.className='pocket-card';
+  const del=document.createElement('button');del.type='button';del.className='removeCard';del.innerHTML=icon('trash-can');
+  del.setAttribute('aria-label','删除角色卡 '+b.querySelector('strong').textContent);
+  del.onclick=()=>removeDialog(ch,b.querySelector('strong').textContent);
+  b.onclick=()=>openBook(id,b);row.append(b,del);$('#books').append(row)
  }
 }
 async function openBook(i,b){
@@ -110,7 +138,7 @@ function back(){
  return false;
 }
 function status(){
- if(!$('#state'))return;const next=compacting?'正在整理前情…':opening?'正在打开…':st.isGenerating()?'正在回复…':'Gemini 4H';if($('#state').textContent!==next)$('#state').textContent=next;
+ if(!$('#state'))return;const next=compacting?'正在整理前情…':opening?'正在打开…':st.isGenerating()?'正在回复…':config.provider==='vertex'?'Gemini 4H · Vertex':'Gemini 4H';const label=pureProfile()?'纯爱 · '+next:next;if($('#state').textContent!==label)$('#state').textContent=label;
 }
 const record=()=>st.chat_metadata?.pocket;
 function signature(n){
@@ -185,25 +213,35 @@ function presets(){
 }
 function tools(){
  if(busy())return say('请等待当前回复完成');
- sheet('故事选项',(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('switch','plug','更换中转站'));
- act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',async()=>{hide();if(st.chat.length<2)return say('先发送第一条消息');await st.Generate(st.chat.at(-1)?.is_user?'normal':'regenerate')});
- act('#mem',memory);act('#switch',()=>{hide();setup()});
+ sheet('故事选项',btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
+ act('#cardPrefs',bookSettings);if($('#pure'))act('#pure',pureDialog);act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',async()=>{hide();if(st.chat.length<2)return say('先发送第一条消息');await st.Generate(st.chat.at(-1)?.is_user?'normal':'regenerate')});
+ act('#retryCard',reloadCard);act('#mem',memory);act('#switch',()=>{hide();setup()});
  act('#history',async()=>{
   const chats=await st.getPastCharacterChats();sheet('历史对话','');
-  for(const f of chats){const b=document.createElement('button');const name=f.file_name.replace(/\.jsonl$/,'');b.textContent=name;b.onclick=async()=>{hide();await st.openCharacterChat(name);fold()};$('.entries').append(b)}
+  for(const f of chats){const b=document.createElement('button');const name=f.file_name.replace(/\.jsonl$/,'');b.textContent=(name===st.getCurrentChatId()?'当前 · ':'')+name.replace(st.name2+' - ','')+' · '+(f.chat_items||0)+' 条';b.onclick=async()=>{if(busy())return;hide();if(name===st.getCurrentChatId())return;opening=true;try{await st.openCharacterChat(name);fold()}finally{opening=false;status()}};$('.entries').append(b)}
  });
- act('#fresh',async()=>{hide();await st.doNewChat();fold()})
+ act('#fresh',()=>newSession(false))
 }
 export async function start(){
  root=document.createElement('div');root.id='pocket';root.innerHTML='<main></main><div id="shade" hidden></div><div id="msg" hidden></div>';document.body.append(root);
+ window.pocketOpening=firstPage;
+ window.pocketWorld=(...lists)=>{
+  const world=current()?.extensions?.world;
+  const spec=pureProfile();
+  for(const list of lists)override(list,world,st.chat_metadata.pocketBook,spec);
+ };
  view=root.firstChild;modal=$('#shade');note=$('#msg');
  window.pocketCompact=()=>compact();window.pocketCut=cut;window.pocketMemory=()=>cut()?record().text:'';window.pocketBack=back;
  stock=await (await fetch('/pocket.json')).json();
  try{const p=JSON.parse(localStorage.getItem('pocketPreset'));applyPreset(p&&(p.name||p.stockVersion===stock.name)?p:stock)}catch{applyPreset(stock)}
  config=await post('/pocket/config');config.ready?gallery():setup();
- setInterval(scriptPrompt,400);new MutationObserver(fold).observe($('#chat'),{childList:true});setInterval(()=>{if(playing())status()},500);
+ const retry=sessionStorage.getItem('pocketRetry');
+ sessionStorage.removeItem('pocketRetry');
+ if(retry&&config.ready){const i=st.characters.findIndex(x=>x?.avatar===retry);if(i>=0)await openBook(i,$('#books').children[i].firstElementChild)}
+ setInterval(scriptPrompt,400);setInterval(checkPanel,950);new MutationObserver(fold).observe($('#chat'),{childList:true});setInterval(()=>{if(playing())status()},500);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&back()){e.stopImmediatePropagation();e.preventDefault()}},true);
  document.body.classList.add('pocketReady')
+ const notice=sessionStorage.getItem('pocketNotice');if(notice){sessionStorage.removeItem('pocketNotice');say(notice)}
 }
 function openings(){
  const swipes=st.chat[0]?.swipes;
@@ -236,10 +274,125 @@ function manageScripts(){
  const ch=st.characters[st.this_chid];
  if(!settings||!ch?.data?.extensions?.tavern_helper)return say('这张卡没有可管理的脚本');
  const list=settings.enabled.characters,enabled=list.includes(ch.avatar);
- sheet('卡片脚本','<p>开场菜单、状态栏和 MVU 变量可能依赖这些脚本。脚本可以访问对话和外部网站，请只启用你信任的卡。</p><p>更改后将返回书架，再次点开本卡即可继续。</p><button id="scriptSwitch" class="primary">'+(enabled?'停用脚本':'信任并启用')+'</button>');
+ sheet('卡片脚本','<p>开场菜单、状态栏和 MVU 变量可能依赖这些脚本。脚本可以访问对话和外部网站，请只启用你信任的卡。</p><p>启用会自动重开这张卡。仅信任来源可靠的卡。</p><button id="scriptSwitch" class="primary">'+(enabled?'停用脚本':'信任并启用')+'</button>');
  act('#scriptSwitch',async()=>{
   if(enabled)list.splice(list.indexOf(ch.avatar),1);else list.push(ch.avatar);
   if(!settings.popuped.characters.includes(ch.avatar))settings.popuped.characters.push(ch.avatar);
-  await st.saveSettings();location.reload()
+  await st.saveSettings();if(!enabled)sessionStorage.setItem('pocketRetry',ch.avatar);location.reload()
  })
+}
+
+function current(){return st.characters[st.this_chid]?.data}
+function pureProfile(){
+ const data=current();
+ return routeFor(data,st.chat_metadata,st.chat[0]?.mes)?profile(data):null;
+}
+async function newSession(pocketPure){
+ if(busy()||st.isChatSaving)return say('请等当前对话保存完再试');
+ if(pocketPure&&!profile(current()))return;
+ hide();opening=true;status();
+ try{
+  await st.doNewChat({pocketPure});
+  fold();
+  if(pocketPure&&!st.chat_metadata.pocketPure)throw Error('route not saved');
+  say('已新建对话，旧档可从历史对话打开');
+ }finally{opening=false;status()}
+}
+function pureDialog(){
+ const spec=profile(current());if(!spec)return;
+ sheet('纯爱救赎','<p>'+(spec.native?'使用本卡自带的纯爱人设与开场。':'经典版没有内置纯爱设定，本局使用口袋酒馆的独立纯爱改编和新开场。')+'</p><p>屏蔽冲突设定和随卡附带的旧记录。原对话和原卡保持不变。</p><button class="primary" id="goPure">新建纯爱对话</button>');
+ act('#goPure',()=>newSession(true))
+}
+async function bookSettings(){
+ const id=st.getCurrentChatId(),world=current()?.extensions?.world;
+ const book=world?await wi.loadWorldInfo(world):null;
+ if(id!==st.getCurrentChatId()||!playing())return;
+ const rows=Object.values(book?.entries||{}),spec=pureProfile();
+ const saved=st.chat_metadata.pocketBook;
+ const values={...(saved?.world===world?saved.values:{})};
+ sheet('卡片设置','<div class="bar">'+btn('cardScripts','puzzle-piece',' 卡片脚本')+btn('reload','rotate',' 重新加载')+'</div><h3>世界书 · '+rows.length+' 条</h3><p>'+(rows.length?'仅当前对话生效。开启后仍要满足条目触发条件。':'这张卡没有可用的世界书。')+(spec?' 本局的纯爱设定已锁定。':'')+'</p>'+(rows.length?'<input id="filter" placeholder="搜索条目名称或关键词" type="search"><div id="bookList"></div><div id="bookActions">'+btn('restoreBook','undo',' 恢复默认')+'<button class="primary" id="saveBook">保存本局设置</button></div>':''));
+ act('#cardScripts',manageScripts);act('#reload',reloadCard);
+ if(!rows.length)return;
+ const render=()=>{
+  const query=$('#filter').value.trim().toLowerCase(),list=$('#bookList');list.replaceChildren();
+  const batch=document.createDocumentFragment();
+  for(const row of rows){
+   const name=row.comment||row.key?.join('、')||'未命名条目 '+row.uid;
+   if(query&&!(name+' '+(row.key||[]).join(' ')).toLowerCase().includes(query))continue;
+   const label=document.createElement('label'),pin=locked(row,spec);
+   const box=document.createElement('input');box.type='checkbox';box.setAttribute('role','switch');
+   box.checked=pin??values[row.uid]??!row.disable;
+   box.disabled=pin!==undefined;
+   box.onchange=()=>{if(box.checked===!row.disable)delete values[row.uid];else values[row.uid]=box.checked};
+   const text=document.createElement('span');text.textContent=name+(box.disabled?' · 纯爱锁定':'');
+   label.append(text,box);batch.append(label)
+  }
+  list.append(batch);if(!list.children.length)list.textContent='没有匹配的条目';
+ };
+ $('#filter').oninput=render;render();
+ act('#restoreBook',()=>{for(const k in values)delete values[k];render();say('已恢复默认，点击保存后生效')});
+ act('#saveBook',async()=>{
+  if(id!==st.getCurrentChatId()||busy()||st.isChatSaving)return say('请等当前对话保存结束再试');
+  opening=true;
+  const metadata=st.chat_metadata;
+  try{
+   const next={world,values:{...values}};
+   await st.saveChat({withMetadata:{pocketBook:next}});
+   metadata.pocketBook=next;
+   hide();say('已保存，从下一条消息生效');
+  }finally{opening=false}
+ })
+}
+function reloadCard(){
+ if(busy()||st.isChatSaving)return say('请等待生成和保存完成');
+ const ch=st.characters[st.this_chid];if(!ch)return;
+ sessionStorage.setItem('pocketRetry',ch.avatar);location.reload()
+}
+let watchKey='',since=0;
+function checkPanel(){
+ const first=st.chat[0]?.mes?.replace(/<StatusPlaceHolderImpl\s*\/>/gi,'').trim();
+ const watching=playing()&&!busy()&&st.chat.length===1&&/^【(?:【】|[^【】\n]{1,30})】$/.test(first||'');
+ const id=watching?st.getCurrentChatId():'',banner=$('#panelAlert');
+ const mounted=watching&&[...document.querySelectorAll('#chat .mes_text iframe')].some(f=>f.offsetHeight>60&&f.offsetWidth>60&&(!f.contentDocument||f.contentDocument.body?.childElementCount));
+ if(!id||id!==watchKey||mounted){
+  watchKey=id;since=Date.now();banner?.remove();return
+ }
+ if(Date.now()-since<5500||banner||document.querySelector('.TH-popup .popup'))return;
+ const ch=st.characters[st.this_chid],scripts=SillyTavern.getContext().extensionSettings.tavern_helper?.script;
+ const disabled=ch?.data?.extensions?.tavern_helper&&scripts&&!scripts.enabled.characters.includes(ch.avatar);
+ const el=document.createElement('aside');el.id='panelAlert';
+ el.innerHTML='<strong>开场界面还没显示</strong><p>'+(disabled?'这张卡的互动脚本未启用。请先确认你信任这张卡。':'开场组件可能仍在加载。可检查网络或重新加载本卡。')+'</p>'+btn('repairPanel',disabled?'puzzle-piece':'rotate',disabled?' 检查脚本':' 重新加载')+btn('dismissPanel','xmark',' 忽略');
+ root.append(el);
+ act('#repairPanel',disabled?manageScripts:reloadCard);act('#dismissPanel',()=>{el.hidden=true})
+}
+async function changeCard(avatar,action){
+ if(importing||busy()||st.isChatSaving)return say('请等保存结束后再试');
+ importing=true;
+ try{
+  await post('/pocket/trash',{avatar,action});
+  if(action==='purge'){await recycle();return}
+  // Reload so ST cannot retain a selected character index from the previous shelf.
+  sessionStorage.setItem('pocketNotice',action==='remove'?'卡片已移入回收站，聊天已保留':'已恢复，可在历史对话中找回旧档');
+  location.reload()
+ }catch(err){say(err.message)}finally{importing=false}
+}
+function removeDialog(ch,title){
+ if(importing||busy())return;
+ sheet('删除角色卡','<strong>'+escapeText(title)+'</strong><p>'+escapeText(ch.avatar)+'</p><p>仅将这张卡移入回收站，保留聊天、世界书和同名的其他版本。可从书架下方恢复。</p>'+btn('keepCard','arrow-left',' 取消')+btn('confirmTrash','trash-can',' 移入回收站'));
+ act('#keepCard',hide);act('#confirmTrash',()=>changeCard(ch.avatar,'remove'));
+}
+async function recycle(){
+ const {files}=await post('/pocket/trash',{action:'list'});
+ sheet('回收站',files.length?'<p>恢复后可继续原来的聊天。永久删除只清除卡片文件。</p>':'<p>回收站为空。</p>');
+ for(const avatar of files){
+  const row=document.createElement('div');row.className='trashRow';
+  const title=document.createElement('strong');title.textContent=avatar;
+  const restore=document.createElement('button');restore.textContent='恢复';restore.onclick=()=>changeCard(avatar,'restore');
+  const purge=document.createElement('button');purge.textContent='永久删除';purge.className='removeForever';
+  purge.onclick=()=>{
+   sheet('永久删除卡片？','<strong>'+escapeText(avatar)+'</strong><p>永久删除后无法从回收站恢复。旧聊天仍保留，继续游玩需要同文件名的原卡。</p>'+btn('keepTrash','arrow-left',' 返回')+btn('confirmTrash','trash-can',' 确认永久删除'));
+   act('#keepTrash',recycle);act('#confirmTrash',()=>changeCard(avatar,'purge'));
+  };
+  row.append(title,restore,purge);$('.entries').append(row);
+ }
 }

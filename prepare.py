@@ -16,6 +16,8 @@ patch('src/server-main.js',[
  ('    await webpackMiddleware.runWebpackCompiler({ pruneCache: true });',''),
  ("app.use(compression());","app.use(compression({filter:(req,res)=>!req.path.endsWith('/generate')&&compression.filter(req,res)}));")])
 shutil.copyfile('mod/backend.js',d/'src/pocket.js')
+shutil.copyfile('mod/vertex.js',d/'src/pocket-vertex.js')
+shutil.copyfile('mod/pocket.trash.js',d/'src/pocket.trash.js')
 for f in (d/'built').glob('*'):shutil.copyfile(f,d/'public'/f.name)
 patch('default/config.yaml',[('browserLaunch:\n  # Open the browser automatically on server startup.\n  enabled: true','browserLaunch:\n  enabled: false'),('  autoUpdate: true','  autoUpdate: false')])
 shutil.copyfile(d/'default/config.yaml',d/'config.yaml')
@@ -29,12 +31,49 @@ a.update({k:v for k,v in preset.items() if k not in ['name','regex_scripts']})
 s['power_user']['world_import_dialog']=False
 save(n,s)
 patch('public/index.html',[('</head>','<link rel="stylesheet" href="/pocket.css"><script>localStorage.setItem("language","zh-cn")</script></head>')])
-patch('public/script.js',[('async function importCharacter(file,','export async function importCharacter(file,'),('await eventSource.emit(event_types.APP_READY);',"await eventSource.emit(event_types.APP_READY);\n    await import('./pocket.js').then(m=>m.start());"),('let coreChat = chat.filter(','''if (!dryRun && window.pocketCompact && (type === 'normal' || !type)) await window.pocketCompact();
+patch('public/script.js',[
+ ('export async function doNewChat({ deleteCurrentChat = false }', 'export async function doNewChat({ deleteCurrentChat = false, pocketPure = false }'),
+ ('        characters[this_chid].chat = `${name2} - ${humanizedDateTime()}`;\n        $(\'#selected_chat_pole\').val(characters[this_chid].chat);\n        await getChat();',
+  '        characters[this_chid].chat = `${name2} - ${humanizedDateTime()}` + (pocketPure ? " · 纯爱" : "");\n        $(\'#selected_chat_pole\').val(characters[this_chid].chat);\n        await getChat(pocketPure ? "pocket-pure" : undefined);'),
+ ('export async function getChat() {', 'export async function getChat(pocketMode) {'),
+ ('        await getChatResult();\n        eventSource.emit(event_types.CHAT_LOADED', '''        if (pocketMode === "pocket-pure" && !chat.length) chat_metadata.pocketPure = true;
+        await getChatResult();
+        eventSource.emit(event_types.CHAT_LOADED'''),
+ ("    const firstMes = characters[this_chid]?.first_mes || '';","""    const branch = chat_metadata.pocketPure && window.pocketOpening?.(characters[this_chid]?.data);
+    const firstMes = branch || characters[this_chid]?.first_mes || '';"""),
+ ('const alternateGreetings = characters[this_chid]?.data?.alternate_greetings;', 'const alternateGreetings = branch ? [] : characters[this_chid]?.data?.alternate_greetings;'),
+
+ ("import { applyStreamFadeIn }", "import { drawPreview } from './pocket.stream.js';\nimport { applyStreamFadeIn }"),
+ ('    async onProgressStreaming(messageId, text, isFinal) {', '''    async onProgressStreaming(messageId, text, isFinal) {
+        if (isFinal) this.messageTextDom?.classList.remove('pocket-stream');'''),
+ ('            // Token count update.', '''            if (!isFinal && this.type !== 'continue' && !this.toolCalls?.length && this.messageTextDom?.isConnected) {
+                const changed = drawPreview(this.messageTextDom, processedText);
+                if (changed && !scrollLock) scrollChatToBottom({ waitForFrame: true });
+                return;
+            }
+            // Token count update.'''),
+ ('const sw = new Stopwatch(1000 / power_user.streaming_fps);', '''const sw = new Stopwatch(Math.max(100, 1000 / power_user.streaming_fps));
+            sw.lastAction = 0;'''),
+ ('    onErrorStreaming() {','''    onErrorStreaming() {
+        if (this.messageTextDom?.classList.contains('pocket-stream')) {
+            this.messageTextDom.classList.remove('pocket-stream');
+            const item = chat[this.messageId];
+            if (item) {
+                this.setFirstSwipe(this.messageId);
+                this.messageTextDom.innerHTML = messageFormatting(item.mes, item.name, item.is_system, item.is_user, this.messageId);
+            }
+        }'''),
+ ('async function importCharacter(file,','export async function importCharacter(file,'),('await eventSource.emit(event_types.APP_READY);',"await eventSource.emit(event_types.APP_READY);\n    await import('./pocket.js').then(m=>m.start());"),('let coreChat = chat.filter(','''if (!dryRun && window.pocketCompact && (type === 'normal' || !type)) await window.pocketCompact();
     let coreChat = chat.slice(window.pocketCut?.() || 0).filter(''')])
+patch('public/scripts/world-info.js',[('        await eventSource.emit(event_types.WORLDINFO_ENTRIES_LOADED,', '''        window.pocketWorld?.(globalLore, characterLore, chatLore, personaLore);
+        await eventSource.emit(event_types.WORLDINFO_ENTRIES_LOADED,''')])
 patch('public/scripts/openai.js',[('await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);',"""await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);
     const summary=window.pocketMemory?.();
     if(summary)eventData.chat.unshift({role:'system',content:'【已归档的前情】\\n'+summary});""")])
-for f in Path('mod').glob('pocket.*'):shutil.copyfile(f,d/'public'/f.name)
+api=d/'public/scripts/openai.js'
+api.write_text(api.read_text().replace("'Chat Completion API'","'生成失败'"))
+for f in Path('mod').glob('pocket.*'):
+ if f.name!='pocket.trash.js':shutil.copyfile(f,d/'public'/f.name)
 for x in Path('extras').glob('*'):
  if x.is_dir() and x.name!='modules':
   dst=d/'public/scripts/extensions/third-party'/x.name

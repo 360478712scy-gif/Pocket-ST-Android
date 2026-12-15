@@ -1,6 +1,8 @@
+import {cardTrash} from "./pocket.trash.js";
 import fs from 'node:fs';
 import path from 'node:path';
 import {Readable} from 'node:stream';
+import {vertex,VertexError} from './pocket-vertex.js';
 const model='gemini-4-hydrogen';
 const file=path.join(globalThis.DATA_ROOT,'pocket.json');
 const config=()=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
@@ -17,22 +19,52 @@ function address(s){
  let p=url.pathname.replace(/\/+$/,'').replace(/\/chat\/completions$/i,'');
  url.pathname=p||'/v1';return url.href;
 }
+// Only show local messages. A relay error may echo a key, a prompt or HTML.
+async function relayFailure(r){
+ const fallback=({401:'密钥无效，请重新填写',403:'中转站拒绝了请求，请检查权限',404:'找不到接口，请核对中转地址和模型权限',429:'请求过多或余额不足，请稍后再试'})[r.status]||'中转站返回 '+r.status;
+ if(r.status>=300&&r.status<400){await r.body?.cancel();return '中转地址发生跳转，请填写最终的 HTTPS 接口地址'}
+ if([400,403,404,422,503].includes(r.status)){
+  const data=await r.json().catch(()=>null);
+  const reason=String(data?.error?.message||data?.message||'');
+  if(/不支持该模型|模型不存在|无可用渠道|model[_ ]not[_ ]found|unsupported model|model.*(?:not supported|does not exist|not available)/i.test(reason)||data?.error?.code==='model_not_found')
+   return '当前线路无法使用 Gemini 4H（'+r.status+'）。请确认密钥分组支持 '+model+'，或返回书架更换中转站。';
+  if(/context_length_exceeded|context length|上下文长度/i.test(reason))return '超过中转站的上下文限制，请先做大总结';
+ }else await r.body?.cancel();
+ return fallback;
+}
+function networkFailure(e){
+ const code=e.cause?.code||e.code||'';
+ if(['ENOTFOUND','EAI_AGAIN'].includes(code))return '无法解析中转站域名，请检查地址和手机网络';
+ if(/CERT|TLS|SSL|SELF_SIGNED/.test(code))return '中转站 HTTPS 证书或握手异常，请检查手机时间和地址';
+ if(['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT'].includes(code))return '连接中转站超时，请检查网络后重试';
+ if(['ECONNRESET','UND_ERR_SOCKET'].includes(code))return '与中转站的连接中断，请稍后重试';
+ if(e instanceof SyntaxError)return '中转站返回的内容格式异常，请检查 OpenAI 兼容接口地址';
+ return '连接失败，请检查网络和中转地址';
+}
 export function pocket(app){
+ app.post("/pocket/trash",cardTrash);
  app.post('/pocket/config',(req,res)=>{
-  if(req.body.url!==undefined){
+  if(req.body.url!==undefined||req.body.provider!==undefined){
+   const direct=req.body.provider==='vertex';
    try{
-    const url=address(req.body.url),key=String(req.body.key||'').trim();
-    if(!key||/[\s\x00-\x1f]/.test(key))throw Error();
-    fs.writeFileSync(file+'.tmp',JSON.stringify({url,key}),{mode:0o600});fs.renameSync(file+'.tmp',file);
-   }catch{return res.status(400).json({message:'请填写 HTTPS 中转地址和有效的 API Key'})}
+    if(![undefined,'relay','vertex'].includes(req.body.provider))throw Error();
+    const old=config(),url=direct?(old.url||''):address(req.body.url);
+    const saved=direct?old.vertexKey:(old.url===url?old.key:null);
+    const key=String(req.body.key||'').trim()||saved;
+    if(!key||/[^\x21-\x7e]/.test(key)||(direct&&key.startsWith('sk-')))throw Error();
+    const next=direct?{...old,provider:'vertex',vertexKey:key}:{...old,provider:'relay',url,key};
+    fs.writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600});fs.renameSync(file+'.tmp',file);
+   }catch{return res.status(400).json({message:direct?'请填写 Vertex AI 的 Google Cloud API Key':'请填写 HTTPS 中转地址和有效的 API Key'})}
   }
-  const c=config();res.json({url:c.url||'',ready:!!c.key})
+  const c=config(),provider=c.provider||'relay';
+  res.json({url:c.url||'',provider,ready:provider==='vertex'?!!c.vertexKey:!!c.key,relaySaved:!!c.key,vertexSaved:!!c.vertexKey})
  });
  const root='/api/backends/chat-completions';
  app.post(root+'/status',(req,res)=>res.json({data:[{id:model}]}));
  async function invoke(req,res){
   const sum=req.path==='/pocket/summary',c=config();
-  if(!c.key)return res.status(400).json({error:{message:'请先连接中转站'}});
+  const direct=c.provider==='vertex';
+  if(!(direct?c.vertexKey:c.key))return res.status(400).json({error:{message:'请先设置连接'}});
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),150000);
   res.once('close',()=>controller.abort());
   try{
@@ -41,8 +73,9 @@ export function pocket(app){
    if(!Array.isArray(messages)||!messages.length)throw Error('缺少消息');
    const payload={model,messages,stream:!sum&&!!b.stream,max_tokens:sum?4096:8192};
    if(!sum)for(const k of ['temperature','top_p','frequency_penalty','presence_penalty','tools','tool_choice','response_format','stop'])if(b[k]!=null)payload[k]=b[k];
-   const r=await fetch(c.url+'/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});
-   if(!r.ok){await r.body?.cancel();throw Error(({401:'密钥无效，请重新填写',403:'中转站拒绝了请求，请检查权限',404:'请核对中转站地址和 Gemini 4H 支持情况',429:'请求过多或余额不足，请稍后再试'})[r.status]||'中转站返回 '+r.status)}
+   if(direct)return await vertex(payload,c.vertexKey,controller.signal,res,sum);
+   const r=await fetch(c.url+'/chat/completions',{method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});
+   if(!r.ok)return res.status(502).json({error:{message:await relayFailure(r)}});
    if(!sum&&payload.stream&&r.headers.get('content-type')?.includes('text/event-stream')){
     res.type('text/event-stream');res.set('Cache-Control','no-store, no-transform');res.flushHeaders();
     const source=Readable.fromWeb(r.body);source.on('error',()=>res.destroy());source.pipe(res);
@@ -59,8 +92,9 @@ export function pocket(app){
    }
    res.json(data)
   }catch(e){
-   const message=controller.signal.aborted?'请求超时，请重试':/^[\u4e00-\u9fa5]/.test(e.message)?e.message:'连接失败，请检查网络和中转地址';
+   const message=controller.signal.aborted?'请求超时，请重试':e instanceof VertexError||['缺少消息','总结未完整返回，原楼层已保留','中转站未返回有效内容'].includes(e.message)?e.message:networkFailure(e).replaceAll('中转站',direct?'Vertex':'中转站');
    if(!res.headersSent)res.status(502).json({error:{message}})
+   else if(direct&&!res.destroyed&&!res.writableEnded)res.end('data: '+JSON.stringify({error:{message}})+'\n\ndata: [DONE]\n\n');
   }finally{clearTimeout(timer)}
  }
  app.post(root+'/generate',invoke);app.post('/pocket/summary',invoke);

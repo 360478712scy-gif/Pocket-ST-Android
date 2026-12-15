@@ -27,5 +27,17 @@ export function normalizeCard(card) {
             }
         }
     }
+    // Separate the edition with its own opening picker from older books of the
+    // same name. Only rewrite exact book references, never the original file.
+    const old=ext.world;
+    if (old && old===data.character_book?.name && !old.endsWith(' · 分线') &&
+        data.character_book.entries?.some(e=>/实验人设[（(]纯爱版[)）]$/.test(e.comment)) &&
+        ext.regex_scripts?.some(r=>r.replaceString?.includes('OPENING_TEXT_UI_PURE'))) {
+        const next=old+' · 分线';
+        const rename=s=>s.replaceAll("'"+old+"'","'"+next+"'").replaceAll('"'+old+'"','"'+next+'"');
+        for(const r of ext.regex_scripts)if(typeof r.replaceString==='string')r.replaceString=rename(r.replaceString);
+        for(const r of scripts)if(typeof r.content==='string')r.content=rename(r.content);
+        ext.world=data.character_book.name=next;
+    }
     return card;
 }

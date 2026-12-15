@@ -10,3 +10,42 @@ assert.equal(data.character_book.name,'Book');
 const compat={name:'reader',first_mes:'hello',extensions:{tavern_helper:{scripts:[{content:"import {registerMvuSchema} from 'https://testingcf.jsdelivr.net/gh/MagicalAstrogy/MagVarUpdate/artifact/bundle.js'; const Schema=z.object({stat_data: z.object({})});registerMvuSchema(Schema)"}]}}};
 assert.match(normalizeCard(compat).extensions.tavern_helper.scripts[0].content,/registerMvuSchema\(Schema.shape.stat_data\)/);
 console.log('PASS card detection, embedded book, legacy schema');
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {cardTrash} from './mod/pocket.trash.js';
+import {profile,opening,routeFor,override} from './mod/pocket.book.js';
+const root=fs.mkdtempSync('build/test-trash-');
+try{
+ const characters=path.join(root,'characters');
+ fs.mkdirSync(characters);
+ const file=path.join(characters,'demo.png');
+ fs.writeFileSync(file,'card');
+ fs.writeFileSync(path.join(root,'save.jsonl'),'old');
+ const run=(action,avatar='demo.png')=>{
+  let result;
+  cardTrash({body:{action,avatar},user:{directories:{characters}}},{status(){return this},json(o){result=o}});
+  return result;
+ };
+ assert.ok(run('remove','../demo.png').message);
+ assert.ok(run('remove').ok);assert(!fs.existsSync(file));assert.deepEqual(run('list').files,['demo.png']);
+ fs.writeFileSync(file,'other');
+ assert.ok(run('restore').message);assert.equal(fs.readFileSync(file,'utf8'),'other');
+ fs.unlinkSync(file);assert.ok(run('restore').ok);assert.equal(fs.readFileSync(file,'utf8'),'card');
+ assert.ok(run('remove').ok);assert.ok(run('purge').ok);assert.equal(run('list').files.length,0);
+ assert.equal(fs.readFileSync(path.join(root,'save.jsonl'),'utf8'),'old');
+}finally{fs.rmSync(root,{recursive:true,force:true})}
+const sample='<content>'+('随风而来的信。'.repeat(25))+'{{user}}</content>';
+const source='const OPENING_TEXT_UI_PURE = '+String.fromCharCode(96)+sample+String.fromCharCode(96);
+const names=['示例实验人设(纯爱版)','示例实验人设(其他版)','TavernDB-ACU-Outline','总结条目1','重要人物条目1','示例实验nsfw','世界'];
+const entries=names.map((comment,uid)=>({comment,uid,world:'test',disable:uid===0,content:'text'}));
+const demo={name:'demo',first_mes:'hello',character_book:{name:'test',entries},extensions:{world:'test',tavern_helper:{scripts:[]},regex_scripts:[{replaceString:source}]}};
+assert.equal(opening(demo),sample);assert(routeFor(demo,{},sample.replace('{{user}}','我')));
+assert(!routeFor(demo,{},'other'));
+const rows=structuredClone(entries);
+override(rows,'test',{world:'test',values:{6:false}},profile(demo));
+assert.deepEqual(rows.map(x=>x.uid),[0]);assert.equal(rows[0].disable,false);
+assert.equal(entries.length,7);assert.equal(entries[0].disable,true);
+normalizeCard(demo);
+assert.notEqual(demo.extensions.world,'test');assert.equal(demo.extensions.world,demo.character_book.name);
+console.log('PASS recycle, conflict, restore, scoped overrides, opening and branch isolation');

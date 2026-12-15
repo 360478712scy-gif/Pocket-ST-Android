@@ -9,4 +9,4 @@ if [ ! -d "$src/.git" ];then
  git -C "$src" fetch --depth=1 https://github.com/SillyTavern/SillyTavern.git "$rev"
 fi
 git -C "$src" archive "$rev" default src public server.js package.json package-lock.json webpack.config.js LICENSE | tar -xf - -C build/st
-git -C "$src" archive "$rev" default/config.yaml default/content/index.json default/content/settings.json src/server-main.js src/endpoints/characters.js public/index.html public/script.js public/scripts/openai.js public/scripts/extensions/regex/engine.js |tar -xf - -C build/base
+git -C "$src" archive "$rev" default/config.yaml default/content/index.json default/content/settings.json src/server-main.js src/endpoints/characters.js public/index.html public/script.js public/scripts/openai.js public/scripts/world-info.js public/scripts/extensions/regex/engine.js |tar -xf - -C build/base

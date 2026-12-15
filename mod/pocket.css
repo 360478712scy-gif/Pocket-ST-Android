@@ -150,7 +150,36 @@ body.reading #sheld #chat .mes{padding:16px!important}
 #pocket .shelf small{background:#222442b0}
 #pocket #empty button.primary{min-height:52px;background:linear-gradient(100deg,#d5e4ff,#c7b7ff);color:#171939}
 #pocket #empty{background:radial-gradient(ellipse at top left,#accdff33,transparent 60%),linear-gradient(110deg,#323965c4,#4e467845)}
-#toast-container>div{background-image:none!important;padding:13px 17px!important}
+body #toast-container>div.toast{background-image:none!important;background-repeat:no-repeat!important;padding:13px 17px!important;border-radius:16px;line-height:1.55;overflow-wrap:anywhere}
+body #toast-container>div.toast.toast-error{background-color:#292440!important;border:1px solid #ffc4cd70}
+body #toast-container .toast-error .toast-title{color:#ffc4cd;margin-bottom:4px}
 body:not(.reading) #toast-container{display:none!important}
 #pocket #access{background:radial-gradient(ellipse at 0 0,#e3dfff33,transparent 57%),linear-gradient(115deg,#23274e96,#41436a68 50%,#3e3a7652)}
 #pocket header .brand,#pocket .scene h1,#pocket .scene span{transform:translateZ(0)}
+#pocket #providers{display:flex;padding:4px;gap:4px;margin:15px 0 10px;background:#0c113958;border:1px solid #e3e8ff30;box-shadow:inset 0 2px 6px #12103642;border-radius:24px}
+#pocket #providers button{flex:1;min-height:40px;border-radius:22px;color:#d8ddfa;font-weight:600}
+#pocket #providers button[aria-pressed=true]{color:#fff;background:linear-gradient(145deg,#c0d7ff54,#897af84f);box-shadow:inset 0 1px 1px #ffffff6b,0 2px 8px #0b112955}
+#pocket #providers i{margin-right:4px;font-size:12px}
+#pocket #access #guide{font-size:13px;min-height:22px}
+#sheld #chat .mes_text.pocket-stream{white-space:pre-wrap;overflow-wrap:anywhere;contain:layout style;line-height:1.9}
+body.reading:has(.pocket-stream) #pocket main,body.reading:has(.pocket-stream) #pocket header button{backdrop-filter:none!important}
+#pocket #bookList{max-height:39dvh;overflow:auto;margin:10px 0;overscroll-behavior:contain}
+#pocket #bookList label{display:flex;justify-content:space-between;align-items:center;min-height:51px;gap:12px;border-bottom:1px solid var(--line);padding:9px 2px;font-size:14px}
+#pocket #bookList input[role=switch]{width:46px;height:27px;padding:0;margin:0;border:0;border-radius:20px}
+#pocket #bookList input:disabled{opacity:.55}
+#pocket #bookActions{display:flex;align-items:center;gap:8px}
+#pocket #bookActions #restoreBook{flex:0 0 auto}
+#pocket #bookActions .primary{margin:0;min-height:46px}
+#pocket #panelAlert{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:min(90vw,430px);background:#222747f7;z-index:8050;padding:17px 20px;border:var(--rim);border-radius:22px;box-shadow:var(--glass)}
+#pocket #repairPanel{background:#ced5ff;color:#191d38;border-radius:23px;padding:9px 16px;margin-right:12px}
+#pocket #pure,#pocket #pure i{color:#ffcfdd}
+#pocket .pocket-card{position:relative;min-width:0}
+#pocket .pocket-card>button:first-child{width:100%;display:block}
+#pocket #books .removeCard{position:absolute;right:7px;top:7px;display:grid;place-items:center;min-width:42px;height:42px;min-height:42px;color:#fff;background:#131932ca;border:1px solid #fff5;border-radius:50%;box-shadow:0 2px 8px #0003}
+#pocket #books .removeCard:active{background:#903b53}
+#pocket #confirmTrash,#pocket #confirmTrash i,#pocket .removeForever{color:#ffb2bc}
+#pocket #recycle{display:block;margin:auto}
+#pocket .trashRow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:5px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+#pocket #bookList input[role=switch]::before{content:"";clip-path:none!important;transform:none!important;background:white!important;box-shadow:0 1px 3px #0003!important;border-radius:50%!important}
+#pocket #bookList input[role=switch]:not(:checked){background:#686f91!important}
+#pocket #bookList input[role=switch]:checked{background:#74b798!important}
