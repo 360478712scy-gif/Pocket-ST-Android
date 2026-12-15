@@ -1,3 +1,4 @@
+import {plainStory,watchStories} from './pocket.story.js';
 import {profile,opening as firstPage,routeFor,locked,override} from './pocket.book.js';
 import * as st from './script.js';
 import {oai_settings as o,promptManager as pm} from './scripts/openai.js';
@@ -23,7 +24,7 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 获取更新 · v0.4.0</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.5.0</a>';
 function setup(){
  document.body.classList.remove('reading');
  view.innerHTML='<header>'+brand+(config.ready?btn('cancel','xmark'):'<small>01  /  02</small>')+'</header>'+
@@ -213,8 +214,15 @@ function presets(){
 }
 function tools(){
  if(busy())return say('请等待当前回复完成');
- sheet('故事选项',btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
+ sheet('故事选项',btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
  act('#cardPrefs',bookSettings);if($('#pure'))act('#pure',pureDialog);act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',async()=>{hide();if(st.chat.length<2)return say('先发送第一条消息');await st.Generate(st.chat.at(-1)?.is_user?'normal':'regenerate')});
+ act('#plain',()=>{
+  const last=st.chat.findLast(m=>!m.is_user&&!m.is_system);
+  const text=last&&plainStory(last.mes);
+  if(!text)return say('没找到带正文标记的内容，请检查本轮回复是否完整');
+  sheet('纯文字正文','<div class="story"></div>');
+  $('.entries .story').textContent=text;
+ });
  act('#retryCard',reloadCard);act('#mem',memory);act('#switch',()=>{hide();setup()});
  act('#history',async()=>{
   const chats=await st.getPastCharacterChats();sheet('历史对话','');
@@ -238,6 +246,7 @@ export async function start(){
  const retry=sessionStorage.getItem('pocketRetry');
  sessionStorage.removeItem('pocketRetry');
  if(retry&&config.ready){const i=st.characters.findIndex(x=>x?.avatar===retry);if(i>=0)await openBook(i,$('#books').children[i].firstElementChild)}
+ watchStories($('#chat'),()=>st.chat,busy);
  setInterval(scriptPrompt,400);setInterval(checkPanel,950);new MutationObserver(fold).observe($('#chat'),{childList:true});setInterval(()=>{if(playing())status()},500);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&back()){e.stopImmediatePropagation();e.preventDefault()}},true);
  document.body.classList.add('pocketReady')

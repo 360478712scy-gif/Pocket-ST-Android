@@ -14,6 +14,7 @@ import java.util.zip.*;
 
 public class Pocket extends Activity {
     private WebView web;
+    private Updater updater;
     private TextView status;
     private FrameLayout root;
     private volatile java.lang.Process service;
@@ -25,6 +26,7 @@ public class Pocket extends Activity {
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     public void onCreate(Bundle b){
         super.onCreate(b);
+        updater=new Updater(this);
         root=new FrameLayout(this);root.setBackgroundColor(0xff10132c);
         setContentView(root);
         getWindow().setDecorFitsSystemWindows(false);
@@ -42,8 +44,7 @@ public class Pocket extends Activity {
         web.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(r.isForMainFrame() && r.hasGesture() && r.getUrl().toString().equals("https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest")){
-                    try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE));}
-                    catch(ActivityNotFoundException ex){Toast.makeText(Pocket.this,"请用浏览器打开 GitHub 下载页",Toast.LENGTH_SHORT).show();}
+                    updater.check(true);
                     return true;
                 }
                 return r.isForMainFrame()&&!r.getUrl().toString().startsWith(origin+"/");}
@@ -75,7 +76,7 @@ public class Pocket extends Activity {
         if(ended)return;
         web.evaluateJavascript("document.body.classList.contains('pocketReady')",ok->{
             if(ended)return;
-            if("true".equals(ok))status.setVisibility(View.GONE);
+            if("true".equals(ok)){status.setVisibility(View.GONE);updater.start();}
             else if(tries>=250)retry();
             else web.postDelayed(()->showWhenReady(tries+1),180);
         });
@@ -201,6 +202,7 @@ public class Pocket extends Activity {
     }
     protected void onActivityResult(int req,int result,Intent i){
         super.onActivityResult(req,result,i);
+        if(req==Updater.PERMISSION){updater.afterPermission();return;}
         if(req!=11 || picker==null)return;
         List<Uri> files=new ArrayList<>();
         if(result==RESULT_OK && i!=null){
@@ -213,5 +215,5 @@ public class Pocket extends Activity {
         picker.onReceiveValue(files.isEmpty()?null:files.toArray(new Uri[0]));picker=null;
     }
     public void onBackPressed(){web.evaluateJavascript("window.pocketBack?.()===true",a->{if(!"true".equals(a))moveTaskToBack(true);});}
-    protected void onDestroy(){ended=true;if(service!=null)service.destroy();web.destroy();super.onDestroy();}
+    protected void onDestroy(){ended=true;updater.close();if(service!=null)service.destroy();web.destroy();super.onDestroy();}
 }

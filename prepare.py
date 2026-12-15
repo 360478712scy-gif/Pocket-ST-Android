@@ -91,6 +91,11 @@ subprocess.run(['python3','vendor.py'],check=True)
 shutil.copyfile('extras/urls.json',d/'public/modules.json')
 tts=d/'public/scripts/extensions/tts/system.js'
 tts.write_text(tts.read_text().replace('if (isMobile()) {',"if (isMobile() && typeof SpeechSynthesisUtterance !== 'undefined') {"))
-patch('public/scripts/extensions/regex/engine.js',[(
+patch('public/scripts/extensions/regex/engine.js',[
+ ("import { regexFromString }", "import { singleStory } from '../../../pocket.story.js';\nimport { regexFromString }"),
+ ("    allRegex.forEach((script) => {", """    if (isMarkdown && !isPrompt && placement === regex_placement.AI_OUTPUT) {
+        finalString = singleStory(finalString, allRegex);
+    }
+    allRegex.forEach((script) => {"""),(
  "case SCRIPT_TYPES.PRESET: {\n            if (allowedOnly",
  "case SCRIPT_TYPES.PRESET: {\n            if (allowedOnly && window.pocketPresetRegex) return window.pocketPresetRegex;\n            if (allowedOnly")])

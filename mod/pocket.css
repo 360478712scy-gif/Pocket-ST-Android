@@ -183,3 +183,4 @@ body.reading:has(.pocket-stream) #pocket main,body.reading:has(.pocket-stream) #
 #pocket #bookList input[role=switch]::before{content:"";clip-path:none!important;transform:none!important;background:white!important;box-shadow:0 1px 3px #0003!important;border-radius:50%!important}
 #pocket #bookList input[role=switch]:not(:checked){background:#686f91!important}
 #pocket #bookList input[role=switch]:checked{background:#74b798!important}
+#chat .pocket-plain{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 0;color:inherit}
