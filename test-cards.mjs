@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { normalizeCard } from './mod/card.js';
+assert.throws(()=>normalizeCard({name:'not a character',prompt_order:[],prompts:[]}));
+const simple={name:'reader',first_mes:'hello'};
+assert.equal(normalizeCard(simple),simple);
+const data={name:'test',character_book:{name:'Book (1)',entries:[]},extensions:{world:'Book (1)',tavern_helper:[['scripts',[{content:"getBook('Book')"}]]]}};
+normalizeCard({data});
+assert.equal(data.extensions.world,'Book');
+assert.equal(data.character_book.name,'Book');
+const compat={name:'reader',first_mes:'hello',extensions:{tavern_helper:{scripts:[{content:"import {registerMvuSchema} from 'https://testingcf.jsdelivr.net/gh/MagicalAstrogy/MagVarUpdate/artifact/bundle.js'; const Schema=z.object({stat_data: z.object({})});registerMvuSchema(Schema)"}]}}};
+assert.match(normalizeCard(compat).extensions.tavern_helper.scripts[0].content,/registerMvuSchema\(Schema.shape.stat_data\)/);
+console.log('PASS card detection, embedded book, legacy schema');

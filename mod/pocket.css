@@ -1,0 +1,156 @@
+:root{--accent:#d2d9ff;--paper:#11162e;--line:#ffffff21;--ink:#f6f7ff;--quiet:#c3caec;--SmartThemeBodyColor:#f1f1ff!important;--SmartThemeQuoteColor:#ffccaa!important;--SmartThemeEmColor:#cccef6!important;--SmartThemeShadowColor:transparent!important;--SmartThemeBlurTintColor:#11162e!important;--SmartThemeBorderColor:#ffffff25!important;--SmartThemeChatTintColor:transparent!important;--SmartThemeBotMesBlurTintColor:transparent!important;--SmartThemeUserMesBlurTintColor:transparent!important;color-scheme:dark}
+body,html{background:var(--paper)!important;color:var(--ink)!important;overflow:hidden!important;text-shadow:none!important}
+body:not(.pocketReady)::after{content:'正在整理书架…';display:grid;place-items:center;position:fixed;inset:0;z-index:2147483647;background:var(--paper);color:var(--accent)}
+body:not(.reading) #sheld,#top-settings-holder,#top-bar,#bg1,#bg2,#sheldheader,#leftSendForm,#rightSendForm>:not(#send_but,#mes_stop),#extensionsMenuButton,#qr--bar,.drawer-content:not(#WorldInfo),#movingDivs .drag-grabber,#chat .past,.mes .mesIDDisplay,.mes .mes_timer,.mes .tokenCounterDisplay,.mes .timestamp,.mes .mes_buttons,.mes .extraMesButtons,.mes .avatar,.mes .mesAvatarWrapper,.mes .mes_reasoning_details,.mes .mes_bias,.mes .mes_block .ch_name:empty,#pocket [hidden]{display:none!important}
+#pocket,#pocket *{box-sizing:border-box;text-shadow:none;letter-spacing:normal;-webkit-tap-highlight-color:transparent}
+#pocket{font:16px/1.6 system-ui,sans-serif;color:var(--ink)}
+#pocket main{position:fixed;inset:0;z-index:8000;overflow:auto;background:transparent;overscroll-behavior:contain}
+#pocket header,#pocket .shelf,#pocket .bar{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#pocket header{height:64px;padding:0 5vw;background:transparent;border-bottom:1px solid #ffffff21}
+#pocket .brand{font-size:18px;color:var(--accent);letter-spacing:1px}
+#pocket .brand i{margin-right:5px}
+#pocket .wrap{margin:auto;padding:22px clamp(18px,5vw,36px) 36px;max-width:680px}
+#pocket .scene{border-radius:22px;background:transparent;aspect-ratio:380/144;display:flex;flex-direction:column;justify-content:center;padding:0 6% 5%;color:#fffbea}
+#pocket .scene span{font-size:11px;font-weight:650;color:#fddd9f;letter-spacing:2px}
+#pocket h1,#pocket h2{font-weight:720;line-height:1.32;text-align:left;margin:0;color:inherit;font-size:25px;border:none}
+#pocket .scene h1{margin-top:7px;font-size:clamp(17px,5.4vw,30px)}
+#pocket h2{font-size:22px;margin-top:28px}
+#pocket small,#pocket p,#pocket #hint{font-size:13px;line-height:1.65;color:var(--quiet);margin:5px 0;text-align:left}
+#pocket #hint{margin:13px 0 20px;font-size:12px}
+#pocket #hint.error{color:#ffc4bf}
+#pocket #access label{display:block;font-weight:650;font-size:14px;margin:22px 0 7px}
+#pocket #access input{border:1px solid #ececff33;background:#13163760;border-radius:14px;padding:0 16px;height:54px;width:100%;outline:none;box-shadow:none;color:var(--ink);font-size:16px;margin:0}
+#pocket #access input:focus{border-color:#d5dbff;box-shadow:0 0 0 3px #8889ff44}
+#pocket #access input::placeholder{color:#a5acd2}
+#pocket .pass{position:relative}
+#pocket #access #secret{padding-right:50px}
+#pocket #eye{position:absolute;right:3px;top:5px}
+#pocket button{font:600 14px/1.5 system-ui,sans-serif;cursor:pointer;color:var(--accent);background:none;min-height:44px;min-width:42px;appearance:none;box-shadow:none;border:none;border-radius:13px;padding:6px;transition:background-color .16s}
+#pocket button:active{background:#ffffff24;transform:scale(.986)}
+#pocket button.primary{display:block;width:100%;background:linear-gradient(107deg,#d9e3ff,#b6baff 58%,#e0c2ff);color:#171939;font-size:16px;border-radius:16px;min-height:54px;margin:18px 0 4px}
+#pocket button.primary i{margin-left:8px;font-size:14px}
+#pocket #addCard:not(.primary),#pocket #presets{padding:8px 13px;min-height:38px;background:#ffffff1c;white-space:nowrap}
+#pocket #books{display:grid;gap:22px 15px;grid-template-columns:repeat(auto-fit,minmax(min(42%,155px),1fr));margin:20px 0}
+#pocket #books button{position:relative;text-align:left;padding:0;align-self:start;color:var(--ink);font-size:15px}
+#pocket .cover{position:relative;overflow:hidden;border-radius:16px;aspect-ratio:4/5;background:#2b3158;margin-bottom:10px;box-shadow:0 5px 14px #152a2114}
+#pocket .cover img{object-fit:cover;object-position:center 26%;width:100%;height:100%}
+#pocket .cover span{position:absolute;bottom:9px;right:9px;width:30px;height:30px;display:grid;place-items:center;background:#15153499;color:white;font-size:12px;border-radius:50%}
+#pocket .loading .cover:after{content:'正在打开…';position:absolute;inset:0;display:grid;place-items:center;color:white;background:#171633dc}
+body.reading #pocket main{height:60px;overflow:hidden}
+body.reading #pocket header{height:60px;padding:0 8px;gap:3px}
+#pocket #title{flex:1;min-width:0}
+#pocket #title strong,#pocket #title small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.45;margin:0}
+#pocket #title small{font-size:11px;font-weight:500}
+#pocket #shade{position:fixed;inset:0;z-index:9000;display:flex;align-items:flex-end;justify-content:center;background:#07092499}
+#pocket section{background:var(--paper);width:min(100%,640px);border-radius:24px 24px 0 0;max-height:85dvh;overflow:hidden;display:flex;flex-direction:column}
+#pocket section header{flex-shrink:0;padding:0 18px 0 24px;font-size:19px}
+#pocket .entries{padding:10px 22px 24px;overflow:auto;overflow-wrap:anywhere}
+#pocket .entries>button:not(.primary){width:100%;text-align:left;min-height:54px;font-size:16px}
+#pocket .entries>button i{width:34px;text-align:center;margin-right:10px}
+#pocket .bar strong{flex:1;font-size:15px}
+#pocket #toggles label{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid var(--line);padding:15px 0;font-size:15px;font-weight:600}
+#pocket #toggles small{display:block;font-weight:400;margin:3px 0 0}
+#pocket input[role=switch]{appearance:none;position:relative;flex:0 0 46px;height:27px;border-radius:30px;border:none;background:#c8cfcb;margin:0}
+#pocket input[role=switch]::before{content:'';position:absolute;inset:3px auto auto 3px;background:white;width:21px;height:21px;border-radius:50%}
+#pocket input[role=switch]:checked{background:#8d89ff}
+#pocket input[role=switch]:checked:before{left:22px}
+#pocket .story{white-space:pre-wrap;font-size:15px;line-height:1.85;margin:16px auto}
+#pocket #msg{position:fixed;bottom:12%;width:max-content;max-width:90%;left:50%;transform:translateX(-50%);background:#312e60;color:white;border-radius:15px;font-size:14px;padding:12px 16px;z-index:15000}
+body.reading #sheld{position:fixed!important;inset:60px 0 0!important;margin:0 auto!important;width:min(100%,850px)!important;max-width:100%!important;height:auto!important;max-height:none!important;display:flex!important;flex-flow:column!important;background:#0b1026bd!important;border:none!important;box-shadow:none!important;transform:none!important}
+#sheld #chat{flex:1 1 auto!important;min-height:0!important;height:auto!important;background:transparent!important;padding:8px 0!important;border:0!important;box-shadow:none!important;overflow-x:hidden!important}
+#sheld #chat .mes{padding:14px 12px!important;background:transparent!important;border:none!important;box-shadow:none!important;max-width:100%!important}
+#sheld #chat .mes_block{padding:0!important;min-width:0}
+#sheld #chat .mes_text{font:16px/1.85 system-ui,sans-serif;color:#f7f7ff;padding:5px 0;overflow-wrap:anywhere}
+#sheld #chat .mes[is_user=true] .mes_text{background:#6962c84a;border-radius:17px 4px 17px 17px;padding:9px 15px}
+#chat .ch_name{font-size:14px;color:var(--accent)}
+#chat .swipe_left,#chat .swipe_right{color:var(--accent)!important}
+#sheld #form_sheld{padding:8px 12px 10px!important;background:#10142bc7!important;flex:none!important;border-top:1px solid var(--line)}
+#sheld #send_form{background:#ffffff14!important;box-shadow:inset 0 1px #ffffff27!important;border:1px solid var(--line)!important;border-radius:23px!important;padding:4px!important}
+#sheld #nonQRFormItems{align-items:flex-end!important;gap:0!important}
+#sheld #send_textarea{border:0!important;margin:0!important;padding:10px 11px!important;background:transparent!important;color:#f1f2ff!important;font:16px/1.5 system-ui!important;flex:1!important;min-height:44px!important;max-height:28dvh!important;box-shadow:none!important}
+#sheld #send_textarea::placeholder{color:#b9bedb!important}
+#sheld #rightSendForm{margin:0!important;padding:0!important;align-items:center!important;min-height:44px!important}
+#sheld #send_but,#sheld #mes_stop{width:44px!important;height:44px!important;line-height:44px!important;border-radius:50%;background:#7369ca;color:white!important;text-align:center;font-size:17px!important;opacity:1!important;filter:none!important;margin:0!important;padding:0!important}
+#pocket main,#pocket #shade,body:not(.pocketReady)::after{height:100dvh;width:100vw;top:0;left:0}
+body.reading #sheld{height:calc(100dvh - 60px)!important}
+#pocket #toggles input[role=switch]::before{clip-path:none!important;transform:none!important;box-shadow:0 1px 3px #f1f2ff40!important;background:white!important;border-radius:50%!important}
+#pocket #toggles input[role=switch]:not(:checked){background:#686f91!important}
+#pocket #toggles input[role=switch]:disabled{opacity:.55}
+#pocket #openingList button{display:block;width:100%;border-bottom:1px solid var(--line);padding:12px 2px;text-align:left;overflow-wrap:anywhere}
+#pocket #openingList button.selected{color:#ffd2ad}
+#pocket section header{padding-left:22px}
+.TH-popup .popup{max-width:92vw!important;padding:20px!important;background:var(--paper)!important;color:var(--ink)!important;border-radius:20px!important}
+.TH-popup h4,.TH-popup small{line-height:1.7!important;font-size:14px!important}
+.TH-popup .menu_button{min-width:80px;min-height:42px;border-radius:12px!important}
+.TH-popup .popup-button-ok{color:white!important;background:var(--accent)!important}
+#pocket #person{width:100%;border:1px solid var(--line);border-radius:10px;background:#ffffff14;font-size:16px;color:var(--ink);padding:12px}
+
+/* A single stationary illustrated sky. No filters on the scrolling transcript. */
+:root{--rim:1px solid #e5e8ff42;--glass:inset 0 1px 0 #fff4,inset 1px 0 1px #d1eaff2b,inset 0 -1px 0 #a4bcff26,0 14px 38px #05082035;--mist:blur(24px) saturate(145%)}
+body::before{content:"";position:fixed;inset:0;height:100dvh;pointer-events:none;background:radial-gradient(ellipse at 0% 65%,#687bd852,transparent 47%),radial-gradient(ellipse at 102% 86%,#8649e054,transparent 47%),url(/pocket.svg) center top / max(100vw,410px) auto no-repeat,linear-gradient(#11142e,#171934 50%,#0c1229);z-index:0}
+body:has(#books)::before{background:radial-gradient(ellipse at 0 50%,#3d55986b,transparent 58%),linear-gradient(180deg,#12153036,#1416319c 32%,#111631 62%),url(/pocket.svg) center top / 100% auto no-repeat,#111631}
+#pocket header{border:0;height:70px;padding:10px 5.5vw;gap:10px}
+#pocket .brand{display:flex;align-items:center;gap:10px;color:white;font-size:17px}
+#pocket .brand i,#pocket header small:not(#state),#pocket .shelf small,#pocket #connect,#pocket #addCard:not(.primary),#pocket #presets,#pocket #cancel,#pocket #back,#pocket #tools,#pocket #dismiss{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0;min-width:39px;min-height:39px;border:var(--rim);border-radius:24px;background:linear-gradient(140deg,#d8e6ff2b,#8ba4ec0d);box-shadow:var(--glass);backdrop-filter:var(--mist);color:#fafaff}
+#pocket .brand i{border-radius:14px;color:#e2e7ff}
+#pocket header small:not(#state),#pocket .shelf small{font-size:12px;font-weight:600;letter-spacing:2px;padding:3px 13px;min-height:30px;color:#d6dbff}
+#pocket #connect{padding:6px 14px}
+#pocket .wrap{padding:0 5vw 18px;max-width:590px}
+#pocket .scene{height:clamp(128px,42vw,248px);aspect-ratio:auto;padding:0 0 6% 3px;align-items:flex-start;border:0}
+#pocket .scene span{color:#e3e4ff;letter-spacing:2.3px;display:flex;align-items:center;gap:8px}
+#pocket .scene span::before{content:"✦";font-size:15px;color:#fff1d2}
+#pocket .scene h1{color:white;font-size:clamp(23px,6.8vw,35px);font-weight:620;letter-spacing:1px;text-shadow:0 2px 12px #15144f5c}
+#pocket #access,#pocket #empty,#pocket section{position:relative;isolation:isolate;border:var(--rim);background:linear-gradient(145deg,#ccdfff26 0%,#8687cb18 37%,#34376230 65%,#a79ce425),#14193477;backdrop-filter:var(--mist);box-shadow:var(--glass);border-radius:30px;padding:clamp(18px,5.3vw,27px)}
+#pocket #access::before,#pocket section::before,#pocket #empty::before{content:"";position:absolute;inset:-1px;pointer-events:none;border-radius:inherit;padding:1.5px;background:linear-gradient(140deg,#fff9,#fff0 29%,#e6e8ff07 77%,#fff5);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+#pocket #access h2{font-size:21px;margin:0 0 6px;letter-spacing:.5px}
+#pocket #access p{color:#e4e6ff}
+#pocket #access label{margin:17px 0 8px;color:#f4f5ff;font-size:14px}
+#pocket #access input,#pocket #filter{border-radius:16px;background:#0d103960;box-shadow:inset 0 2px 5px #0002,0 1px #ffffff14;padding:0 14px;height:50px;color:white;font:15px system-ui}
+#pocket #eye{top:3px}
+#pocket #hint{margin:15px 0 18px;font-size:12px}
+#pocket #hint::before{content:"\f023";font:900 11px 'Font Awesome 6 Free';margin-right:7px;color:#cbd4fb}
+#pocket button.primary{min-height:52px;letter-spacing:.5px;border:1px solid #fff8;box-shadow:inset 0 1px 1px #ffffffb3,0 5px 21px #746bef35;border-radius:18px}
+#pocket #updates{display:flex;justify-content:center;align-items:center;gap:7px;min-height:48px;font-size:12px;font-weight:500;margin:8px auto 0;color:#b7bde2;text-decoration:none;width:fit-content}
+#pocket .shelf{padding:18px 0 4px}
+#pocket #empty{margin-top:clamp(66px,19vh,175px);text-align:center;padding:30px 22px}
+#pocket #empty>i{font-size:32px;color:#d9dcff;padding:20px;background:#edeaff1c;border:var(--rim);border-radius:25px;box-shadow:var(--glass)}
+#pocket #empty h2{text-align:center;margin:20px 0 10px}
+#pocket #empty p{text-align:center;margin:0 10px 20px;font-size:14px;line-height:1.8}
+#pocket .tip{font-size:12px;color:#b6bcdf;line-height:1.75}
+#pocket #books button{border-radius:22px;overflow:hidden;box-shadow:var(--glass);border:var(--rim);background:linear-gradient(140deg,#ccceff29,#c6cfff12)}
+#pocket #books .cover{border-radius:0;margin-bottom:0;aspect-ratio:4/5}
+#pocket #books strong{display:block;padding:11px 12px 13px;line-height:1.5;font-size:14px;color:#f7f6ff}
+#pocket section{padding:0;background:linear-gradient(132deg,#303456ea,#222440f5 60%,#29264aec);border-radius:26px 26px 0 0}
+#pocket section header{border-bottom:1px solid var(--line);padding:8px 16px 8px 22px}
+#pocket .entries{padding:10px 20px 24px}
+#pocket #filter{width:100%;border:var(--rim);margin:8px 0;outline:0;height:43px}
+#pocket #filter::placeholder{color:#b1bad9}
+#pocket .entries>button:not(.primary){color:#f3f5ff;font-weight:500;border-bottom:1px solid var(--line);border-radius:0}
+#pocket .entries>button i{color:#bcbaff}
+#pocket #toggles label{font-size:14px;font-weight:500}
+#pocket #toggles input[role=switch]:not(:checked){background:#ffffff32!important}
+body.reading #pocket main{background:#151b39b8;backdrop-filter:var(--mist);border-bottom:1px solid var(--line)}
+body.reading #pocket header{gap:8px;padding:0 10px}
+body.reading #sheld #chat .mes{padding:16px!important}
+#sheld #chat .mes_text{line-height:1.9}
+#sheld #chat .mes[is_user=true] .mes_text{border:1px solid #d0ceff38}
+#sheld #send_form{border-radius:26px!important}
+#sheld #send_but,#sheld #mes_stop{background:linear-gradient(145deg,#cadfff,#baaeff)!important;color:#181836!important}
+#pocket #msg,#toast-container>div{background:#262b53f5!important;color:white!important;border:var(--rim);box-shadow:var(--glass);font-size:14px}
+.TH-popup .popup{background:linear-gradient(145deg,#37385a,#21233e)!important;border:var(--rim)!important;box-shadow:var(--glass)!important}
+.TH-popup .menu_button{color:white!important;background:#ffffff17!important;border:var(--rim)!important}
+.TH-popup .popup-button-ok{background:#696bc5!important}
+@media(min-width:600px){#pocket .wrap{padding:0 24px 20px}body::before{background-size:cover,cover,cover,cover}#pocket .wrap:has(#books){max-width:980px}}
+@media(max-height:540px){#pocket .scene{height:90px;padding-bottom:0}#pocket #empty{margin-top:34px}}
+
+#pocket header,#pocket .scene{position:relative;z-index:1}
+#pocket #access,#pocket #empty,#pocket .brand i,#pocket header small{backdrop-filter:none!important}
+#pocket .scene span:before{display:none}
+#pocket .scene span{margin-left:22px}
+#pocket .shelf small{background:#222442b0}
+#pocket #empty button.primary{min-height:52px;background:linear-gradient(100deg,#d5e4ff,#c7b7ff);color:#171939}
+#pocket #empty{background:radial-gradient(ellipse at top left,#accdff33,transparent 60%),linear-gradient(110deg,#323965c4,#4e467845)}
+#toast-container>div{background-image:none!important;padding:13px 17px!important}
+body:not(.reading) #toast-container{display:none!important}
+#pocket #access{background:radial-gradient(ellipse at 0 0,#e3dfff33,transparent 57%),linear-gradient(115deg,#23274e96,#41436a68 50%,#3e3a7652)}
+#pocket header .brand,#pocket .scene h1,#pocket .scene span{transform:translateZ(0)}

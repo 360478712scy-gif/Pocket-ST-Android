@@ -1,0 +1,11 @@
+/build/
+/android/res/values/build.xml
+.DS_Store
+*.p12
+*.jks
+*.pem
+*.apk
+*.idsig
+/node_modules/
+/cards/
+/private/
