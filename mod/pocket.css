@@ -184,3 +184,5 @@ body.reading:has(.pocket-stream) #pocket main,body.reading:has(.pocket-stream) #
 #pocket #bookList input[role=switch]:not(:checked){background:#686f91!important}
 #pocket #bookList input[role=switch]:checked{background:#74b798!important}
 #chat .pocket-plain{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 0;color:inherit}
+#pocket #timeline button{width:100%;padding:14px 2px;line-height:1.6;text-align:left;border-bottom:1px solid var(--line);font-size:14px;color:#e8ebff;overflow-wrap:anywhere}
+#chat .mes_text[data-stop-note]::after{content:attr(data-stop-note);display:block;font:13px/1.6 system-ui;color:#ffce98;margin:8px 0}

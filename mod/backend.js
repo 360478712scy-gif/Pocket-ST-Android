@@ -20,11 +20,18 @@ function address(s){
  url.pathname=p||'/v1';return url.href;
 }
 // Only show local messages. A relay error may echo a key, a prompt or HTML.
+const blockedText='服务拦截了这次回复，请调整内容后重试';
+function blocked(data){
+ const c=data?.choices?.[0];
+ return data?.promptFeedback?.blockReason||c?.message?.refusal||
+  /content.?filter|content.policy|safety|blocked.by|prohibited.content|安全策略|内容审核|拦截/i.test([c?.finish_reason,data?.error?.code,data?.error?.type,data?.error?.message,data?.message].join(' '));
+}
 async function relayFailure(r){
  const fallback=({401:'密钥无效，请重新填写',403:'中转站拒绝了请求，请检查权限',404:'找不到接口，请核对中转地址和模型权限',429:'请求过多或余额不足，请稍后再试'})[r.status]||'中转站返回 '+r.status;
  if(r.status>=300&&r.status<400){await r.body?.cancel();return '中转地址发生跳转，请填写最终的 HTTPS 接口地址'}
  if([400,403,404,422,503].includes(r.status)){
   const data=await r.json().catch(()=>null);
+  if(blocked(data))return blockedText;
   const reason=String(data?.error?.message||data?.message||'');
   if(/不支持该模型|模型不存在|无可用渠道|model[_ ]not[_ ]found|unsupported model|model.*(?:not supported|does not exist|not available)/i.test(reason)||data?.error?.code==='model_not_found')
    return '当前线路无法使用 Gemini 4H（'+r.status+'）。请确认密钥分组支持 '+model+'，或返回书架更换中转站。';
@@ -86,6 +93,7 @@ export function pocket(app){
     if(!content?.trim()||choice.finish_reason!=='stop')throw Error('总结未完整返回，原楼层已保留');
     return res.json({text:content})
    }
+   if(!content&&blocked(data))return res.status(502).json({error:{message:blockedText}});
    if(!choice)throw Error('中转站未返回有效内容');
    if(payload.stream){
     res.type('text/event-stream');return res.end('data: '+JSON.stringify({choices:[{index:0,delta:choice.message,finish_reason:choice.finish_reason}]})+'\n\ndata: [DONE]\n\n')

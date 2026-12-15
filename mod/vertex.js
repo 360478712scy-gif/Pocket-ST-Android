@@ -56,6 +56,7 @@ function unpack(frame){
  const c=frame.candidates?.[0];
  const text=(c?.content?.parts||[]).filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('');
  const reason=c?.finishReason;
+ if(['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','IMAGE_SAFETY','IMAGE_PROHIBITED_CONTENT'].includes(reason))throw new VertexError('Vertex 拦截了这次回复，请调整内容后重试。');
  if(reason&&reason!=='STOP'&&reason!=='MAX_TOKENS')throw new VertexError('Vertex 中止了本次生成，请调整内容后重试。');
  return {text,finish:reason==='STOP'?'stop':reason==='MAX_TOKENS'?'length':null};
 }

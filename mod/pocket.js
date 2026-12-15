@@ -1,3 +1,6 @@
+import {branchChat} from './scripts/bookmarks.js';
+import {extension_settings} from './scripts/extensions.js';
+import {stopLabels} from './pocket.finish.js';
 import {plainStory,watchStories} from './pocket.story.js';
 import {profile,opening as firstPage,routeFor,locked,override} from './pocket.book.js';
 import * as st from './script.js';
@@ -24,7 +27,7 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.5.0</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.6.0</a>';
 function setup(){
  document.body.classList.remove('reading');
  view.innerHTML='<header>'+brand+(config.ready?btn('cancel','xmark'):'<small>01  /  02</small>')+'</header>'+
@@ -149,7 +152,15 @@ function signature(n){
 }
 function cut(){const a=record();return a?.through>0&&a.through<st.chat.length&&a.signature===signature(a.through)?a.through:0}
 function fold(){
- const n=cut();for(const m of document.querySelectorAll('#chat .mes[mesid]'))m.classList.toggle('past',Number(m.getAttribute('mesid'))<n)
+ const n=cut();
+ for(const m of document.querySelectorAll('#chat .mes[mesid]')){
+  const id=Number(m.getAttribute('mesid'));
+  m.classList.toggle('past',id<n);
+  const why=st.chat[id]?.extra?.pocketStop;
+  const area=m.querySelector('.mes_text');if(!area)continue;
+  if(Object.hasOwn(stopLabels,why))area.dataset.stopNote=stopLabels[why]+' · 已保留部分回复';
+  else if(area.dataset.stopNote)delete area.dataset.stopNote;
+ }
 }
 async function compact(manual=false){
  if(compacting)return;
@@ -181,45 +192,89 @@ function memory(){
 }
 const labels={main:'主提示词',worldInfoBefore:'世界书 · 前置',worldInfoAfter:'世界书 · 后置',charDescription:'角色设定',charPersonality:'人物性格',scenario:'场景',personaDescription:'玩家设定',dialogueExamples:'示例对话',chatHistory:'对话历史',enhanceDefinitions:'补充角色细节',jailbreak:'后置指令',nsfw:'补充指令'};
 const order=()=>pm.getPromptOrderForCharacter(pm.activeCharacter);
+const presetKeys=['wi_format','scenario_format','personality_format','new_chat_prompt','new_example_chat_prompt','continue_nudge_prompt','names_behavior','squash_system_messages'];
+let standardPreset=true,reader=false;
+function selectReader(){
+ window.pocketNativeStory=standardPreset&&!reader;
+ window.pocketPresetRegex=standardPreset?stock.regex_scripts.filter(r=>reader||r.scriptName!=='通用正文美化'):[];
+}
+async function refreshStory(){
+ if(!playing()||busy())return;
+ const start=Number($('#chat .mes[mesid]')?.getAttribute('mesid')||0);
+ await st.redisplayChat({startIndex:start,fade:false});fold();
+}
 function applyPreset(p){
  const standard=p===stock||p.stockVersion===stock.name;
  let list=p.prompt_order?.find(t=>t.character_id===100001)?.order||p.prompt_order?.at(-1)?.order;
  if(!Array.isArray(p.prompts)||!Array.isArray(list)||!list.some(t=>t.identifier==='chatHistory'))throw Error();
  const prompts=structuredClone(p.prompts);
  for(const item of stock.prompts)if(labels[item.identifier]&&!prompts.find(t=>t.identifier===item.identifier))prompts.push(structuredClone(item));
- window.pocketPresetRegex=standard?stock.regex_scripts:[];
- for(const key of ['wi_format','scenario_format','personality_format','new_chat_prompt','new_example_chat_prompt','continue_nudge_prompt','names_behavior','squash_system_messages'])o[key]=p[key]??stock[key];
+ standardPreset=standard;selectReader();
+ for(const key of presetKeys)o[key]=p[key]??stock[key];
  pm.setPrompts(prompts);order().splice(0,order().length,...structuredClone(list));pm.render(false);
 }
 function keep(){
- localStorage.setItem('pocketPreset',JSON.stringify({stockVersion:localStorage.getItem('presetName')?null:stock.name,name:localStorage.getItem('presetName'),prompts:o.prompts,prompt_order:[{order:order()}]}));
+ const saved={stockVersion:standardPreset?stock.name:null,name:localStorage.getItem('presetName'),prompts:o.prompts,prompt_order:[{order:order()}],reader};
+ for(const k of presetKeys)saved[k]=o[k];
+ extension_settings.pocketReading={reader,name:saved.name,stockVersion:saved.stockVersion};
+ localStorage.setItem('pocketPreset',JSON.stringify(saved));
  st.saveSettingsDebounced();
 }
 function presets(){
- sheet('提示词预设','<div class="bar"><strong>'+escapeText(localStorage.getItem('presetName')||'v0.86')+'</strong>'+btn('restore','rotate-left',' 默认')+btn('newpreset','upload',' 导入')+'</div><p>开关会自动保存，从下一次回复生效。</p><input id="filter" type="search" placeholder="查找条目，如日轻、对白"><div id="toggles"></div>');
- act('#restore',()=>{applyPreset(stock);localStorage.removeItem('presetName');keep();presets()});
+ sheet('提示词预设','<div class="bar"><strong>'+escapeText(localStorage.getItem('presetName')||'v0.86')+'</strong>'+btn('restore','rotate-left',' 默认')+btn('newpreset','upload',' 导入')+'</div><p>排版立即生效。提示词开关影响下一次回复。</p><input id="filter" type="search" placeholder="查找条目，如日轻、对白"><div id="toggles"></div>');
+ act('#restore',()=>{applyPreset(stock);localStorage.removeItem('presetName');keep();presets();refreshStory()});
  act('#newpreset',()=>upload('.json',async f=>{
-  try{const data=JSON.parse(await f.text());applyPreset(data);localStorage.setItem('presetName',f.name.replace(/\.json$/i,''));keep();presets()}catch{say('请选择含提示词和排序的 ST 聊天补全预设')}
+  try{const data=JSON.parse(await f.text());applyPreset(data);localStorage.setItem('presetName',f.name.replace(/\.json$/i,''));keep();presets();refreshStory()}catch{say('请选择含提示词和排序的 ST 聊天补全预设')}
  }));
+ if(standardPreset){
+  const label=document.createElement('label');
+  label.innerHTML='<div>正文美化 · 阅读框<small>关闭时直接显示正文，对话高亮。保留卡片自带的界面。</small></div><input id="readerMode" type="checkbox" role="switch">';
+  const box=label.lastChild;box.checked=reader;
+  box.onchange=async()=>{
+   if(busy()){box.checked=reader;return say('请等当前回复完成')}
+   reader=box.checked;selectReader();keep();box.disabled=true;
+   try{await refreshStory()}finally{box.disabled=false}
+  };
+  $('#toggles').append(label);
+ }
  const rows=order().map(i=>[i,o.prompts.find(p=>p.identifier===i.identifier)]).filter(([,p])=>p);
  $('#filter').oninput=()=>{for(const label of $('#toggles').children)label.hidden=!label.textContent.toLowerCase().includes($('#filter').value.trim().toLowerCase())};
  rows.sort((a,b)=>Number(b[1].name?.includes('日轻')||0)-Number(a[1].name?.includes('日轻')||0));
  for(const [item,p] of rows){
   const k=item.identifier;if(!p.marker&&!p.content&&['jailbreak','nsfw'].includes(k))continue;
   if(!p.content && !p.marker && p.name?.startsWith('--/'))continue;
-  const label=document.createElement('label');label.innerHTML='<div>'+escapeText(p.name?.includes('日轻')?'文风 · 日本轻小说（日轻）':p.name||labels[k]||k)+'</div><input type="checkbox" role="switch">';
+  const label=document.createElement('label');label.innerHTML='<div>'+escapeText(standardPreset&&p.name==='⚙️格式要求(正文美化)'?'提示词 · 正文格式规范':p.name?.includes('日轻')?'文风 · 日本轻小说（日轻）':p.name||labels[k]||k)+'</div><input type="checkbox" role="switch">';
   const box=label.lastChild;box.checked=!!item.enabled;box.disabled=k==='chatHistory';box.onchange=()=>{item.enabled=box.checked;keep()};
   $('#toggles').append(label)
  }
 }
+async function redo(){
+ hide();
+ if(busy()||st.chat.length<2)return say('请先发送消息并等待回复结束');
+ if(st.chat.at(-1).is_user)return st.Generate('normal');
+ // ST removes the previous reply before sending. Restore only that exact
+ // position if the request failed without adding a replacement.
+ const id=st.getCurrentChatId(),n=st.chat.length,anchor=st.chat[n-2];
+ const prior=structuredClone(st.chat[n-1]);
+ try{await st.Generate('regenerate')}
+ finally{
+  if(st.getCurrentChatId()===id&&st.chat.length===n-1&&st.chat.at(-1)===anchor){
+   st.chat.push(prior);
+   st.addOneMessage(prior);
+   await st.saveChatConditional();
+   fold();say('未收到新正文，已恢复原回复');
+  }
+ }
+}
 function tools(){
  if(busy())return say('请等待当前回复完成');
- sheet('故事选项',btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
- act('#cardPrefs',bookSettings);if($('#pure'))act('#pure',pureDialog);act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',async()=>{hide();if(st.chat.length<2)return say('先发送第一条消息');await st.Generate(st.chat.at(-1)?.is_user?'normal':'regenerate')});
+ sheet('故事选项',btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('rewind','code-branch','回溯到指定楼层')+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
+ act('#cardPrefs',bookSettings);if($('#pure'))act('#pure',pureDialog);act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',redo);
+ act('#rewind',()=>rewindList());
  act('#plain',()=>{
   const last=st.chat.findLast(m=>!m.is_user&&!m.is_system);
   const text=last&&plainStory(last.mes);
-  if(!text)return say('没找到带正文标记的内容，请检查本轮回复是否完整');
+  if(!text)return say('没有可显示的纯文字正文');
   sheet('纯文字正文','<div class="story"></div>');
   $('.entries .story').textContent=text;
  });
@@ -241,12 +296,25 @@ export async function start(){
  view=root.firstChild;modal=$('#shade');note=$('#msg');
  window.pocketCompact=()=>compact();window.pocketCut=cut;window.pocketMemory=()=>cut()?record().text:'';window.pocketBack=back;
  stock=await (await fetch('/pocket.json')).json();
- try{const p=JSON.parse(localStorage.getItem('pocketPreset'));applyPreset(p&&(p.name||p.stockVersion===stock.name)?p:stock)}catch{applyPreset(stock)}
+ try{
+  const prefs=extension_settings.pocketReading;
+  let p=JSON.parse(localStorage.getItem('pocketPreset'));
+  if(!p&&prefs&&o.prompts?.length){
+   p={...prefs,prompts:o.prompts,prompt_order:[{order:order()}]};
+   for(const key of presetKeys)p[key]=o[key];
+   if(p.name)localStorage.setItem('presetName',p.name);
+  }
+  reader=p?.reader===true;
+  applyPreset(p&&(p.name||p.stockVersion===stock.name)?p:stock);
+ }catch{applyPreset(stock)}
  config=await post('/pocket/config');config.ready?gallery():setup();
  const retry=sessionStorage.getItem('pocketRetry');
  sessionStorage.removeItem('pocketRetry');
  if(retry&&config.ready){const i=st.characters.findIndex(x=>x?.avatar===retry);if(i>=0)await openBook(i,$('#books').children[i].firstElementChild)}
+ bindRewind($('#chat'));
  watchStories($('#chat'),()=>st.chat,busy);
+ st.eventSource.on(st.event_types.CHARACTER_MESSAGE_RENDERED,fold);
+ st.eventSource.on(st.event_types.MESSAGE_SWIPED,fold);
  setInterval(scriptPrompt,400);setInterval(checkPanel,950);new MutationObserver(fold).observe($('#chat'),{childList:true});setInterval(()=>{if(playing())status()},500);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&back()){e.stopImmediatePropagation();e.preventDefault()}},true);
  document.body.classList.add('pocketReady')
@@ -404,4 +472,73 @@ async function recycle(){
   };
   row.append(title,restore,purge);$('.entries').append(row);
  }
+}
+
+function excerpt(item){
+ const raw=String(item.mes||'');
+ return String(item.name||'')+' · '+(plainStory(raw)||'互动界面或状态消息').replace(/\s+/g,' ').slice(0,62);
+}
+function rewindList(end=st.chat.length){
+ if(busy())return say('请等当前回复完成');
+ sheet('回溯到指定楼层','<p>选择一个位置，从那里另开分支。原对话会保留。也可以长按聊天正文。</p><div id="timeline"></div>');
+ const list=$('#timeline');
+ function more(){
+  const start=Math.max(0,end-36);
+  for(let i=end-1;i>=start;i--){
+   const m=st.chat[i];if(m.is_system)continue;
+   const b=document.createElement('button');b.textContent='#'+i+'　'+excerpt(m);
+   b.onclick=()=>rewindDialog(i);list.append(b);
+  }
+  end=start;
+  if(end>0){
+   const b=document.createElement('button');b.textContent='查看更早的楼层';
+   b.onclick=()=>{b.remove();more()};list.append(b);
+  }
+ }
+ more();
+}
+function rewindDialog(index){
+ const item=st.chat[index],id=st.getCurrentChatId();
+ if(!item||busy()||!playing())return;
+ const before=index>0?btn('rewindBefore','rotate-left','回到这条之前'):'';
+ sheet('回溯 · #'+index,'<p>'+escapeText(excerpt(item))+'</p><p>在新分支继续，原对话保存在「历史对话」。超出回溯点的总结会从分支移除。旧存档只能恢复已记录的变量。</p>'+before+btn('rewindAfter','code-branch','保留这条，从这里继续')+btn('chooseFloor','list','选择其他楼层'));
+ act('#chooseFloor',()=>rewindList());
+ async function run(last){
+  if(busy())return say('请等当前回复和保存完成');
+  if(st.getCurrentChatId()!==id||st.chat[index]!==item)return say('对话已变化，请重新选择');
+  opening=true;status();
+  try{
+   await st.saveChatConditional();
+   if(st.isChatSaving||st.isGenerating()||st.getCurrentChatId()!==id||st.chat[index]!==item)return say('对话已变化，请重新选择');
+   const name=await branchChat(last);
+   if(!name||st.getCurrentChatId()!==name)throw Error();
+   fold();hide();say('已回到 #'+last+'，原对话已保留');
+  }catch{say('未能打开分支，请从历史对话查看')}
+  finally{opening=false;status()}
+ }
+ if(index>0)act('#rewindBefore',()=>run(index-1));
+ act('#rewindAfter',()=>run(index));
+}
+function bindRewind(chat){
+ let timer,x,y;
+ function cancel(){clearTimeout(timer)}
+ chat.addEventListener('pointerdown',e=>{
+  cancel();
+  const m=e.target.closest('.mes[mesid]');
+  if(!m||!e.isPrimary||e.button!==0||busy()||e.target.closest('button,input,a,summary,iframe,.swipe_left,.swipe_right'))return;
+  x=e.clientX;y=e.clientY;
+  timer=setTimeout(()=>{
+   if(!m.isConnected||!modal.hidden)return;
+   window.getSelection()?.removeAllRanges();
+   rewindDialog(Number(m.getAttribute('mesid')));
+  },520);
+ });
+ chat.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)cancel()});
+ for(const evt of ['pointercancel','pointerup','scroll'])chat.addEventListener(evt,cancel,{passive:true});
+ chat.addEventListener('contextmenu',e=>{
+  const row=e.target.closest('.mes[mesid]');
+  if(!row||e.target.closest('a,img,input,textarea,button'))return;
+  cancel();e.preventDefault();
+  if(modal.hidden)rewindDialog(Number(row.getAttribute('mesid')));
+ });
 }

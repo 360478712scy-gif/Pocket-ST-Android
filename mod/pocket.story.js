@@ -16,7 +16,7 @@ export function plainStory(raw) {
         .replace(/<(draft|think(?:ing)?|analysis|script|style|status|options|summary|updatevariable|action|review|details|scene_time)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,'')
         .replace(/\x60{3}(?:html|js|javascript|json)\b[\s\S]*?(?:\x60{3}|$)/gi,'');
     const bodies = [...clean.matchAll(/<(now_plot|content)>([\s\S]*?)(?:<\/\1>|$)/gi)];
-    return bodies.map(m=>m[2].replace(/<[^>]*>/g,'').trim()).filter(Boolean).join('\n\n');
+    return (bodies.length ? bodies.map(m=>m[2]) : [clean]).map(text=>text.replace(/<[^>]*>/g,'').trim()).filter(Boolean).join('\n\n');
 }
 
 // Check only visible, finished story panels. Give lazy frames time to mount.

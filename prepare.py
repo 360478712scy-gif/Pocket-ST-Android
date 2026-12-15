@@ -32,6 +32,43 @@ s['power_user']['world_import_dialog']=False
 save(n,s)
 patch('public/index.html',[('</head>','<link rel="stylesheet" href="/pocket.css"><script>localStorage.setItem("language","zh-cn")</script></head>')])
 patch('public/script.js',[
+ ('    const metadata = { ...chat_metadata, ...(withMetadata || {}) };', """    const branchSnapshot = withMetadata?.main_chat && Array.isArray(chatData);
+    if (!chatName && !chatData && mesId === undefined) rememberChatVars(chat_metadata, chat.at(-1));
+    const metadata = branchSnapshot ? rewindMetadata(chat_metadata, withMetadata, chatData)
+        : { ...chat_metadata, ...(withMetadata || {}) };"""),
+ ('            this.messageId = await this.onStartStreaming(this.firstMessageText);', """            this.pocketLength = chat.length;
+            if (['swipe','continue'].includes(this.type)) this.pocketPrevious = structuredClone(chat.at(-1));
+            this.messageId = await this.onStartStreaming(this.firstMessageText);"""),
+ ('                this.result = text;', """                this.result = text;
+                if (state?.pocketEnd) this.pocketEnd = state.pocketEnd;"""),
+ ('        await this.finalizeIntermediaryMessage(messageId, text, { unlockUI: true });', """        const issue = this.pocketEnd;
+        if (issue && this.type !== 'impersonate' && !this.abortController.signal.aborted && !this.toolCalls?.length) {
+            const item = chat[messageId];
+            if (!this.result?.trim() && messageId === chat.length - 1 && item && !item.is_user) {
+                if (chat.length > this.pocketLength) await deleteLastMessage();
+                else if (this.pocketPrevious) {
+                    const prev = this.pocketPrevious;
+                    if (this.type === 'swipe' && prev.swipe_id >= prev.swipes?.length) prev.swipe_id = prev.swipes.length - 1;
+                    chat[messageId] = prev;
+                    updateMessageBlock(messageId, prev);
+                }
+                this.markUIGenStopped();
+                toastr.warning(stopLabels[issue] + '，没有收到正文。可从右上角重新生成。');
+                await saveChatConditional();
+                return;
+            }
+            if (item) {
+                item.extra ??= {};
+                item.extra.pocketStop = issue;
+                toastr.warning(stopLabels[issue] + '，已保留收到的内容。');
+            }
+        } else if (chat[messageId]?.extra) delete chat[messageId].extra.pocketStop;
+        await this.finalizeIntermediaryMessage(messageId, text, { unlockUI: true });"""),
+ ('                await streamingProcessor.onFinishStreaming(streamingProcessor.messageId, getMessage);\n                streamingProcessor = null;\n                triggerAutoContinue(messageChunk, isImpersonate);', """                const interrupted = streamingProcessor.pocketEnd;
+                await streamingProcessor.onFinishStreaming(streamingProcessor.messageId, getMessage);
+                streamingProcessor = null;
+                if (!interrupted) triggerAutoContinue(messageChunk, isImpersonate);"""),
+
  ('export async function doNewChat({ deleteCurrentChat = false }', 'export async function doNewChat({ deleteCurrentChat = false, pocketPure = false }'),
  ('        characters[this_chid].chat = `${name2} - ${humanizedDateTime()}`;\n        $(\'#selected_chat_pole\').val(characters[this_chid].chat);\n        await getChat();',
   '        characters[this_chid].chat = `${name2} - ${humanizedDateTime()}` + (pocketPure ? " · 纯爱" : "");\n        $(\'#selected_chat_pole\').val(characters[this_chid].chat);\n        await getChat(pocketPure ? "pocket-pure" : undefined);'),
@@ -43,7 +80,7 @@ patch('public/script.js',[
     const firstMes = branch || characters[this_chid]?.first_mes || '';"""),
  ('const alternateGreetings = characters[this_chid]?.data?.alternate_greetings;', 'const alternateGreetings = branch ? [] : characters[this_chid]?.data?.alternate_greetings;'),
 
- ("import { applyStreamFadeIn }", "import { drawPreview } from './pocket.stream.js';\nimport { applyStreamFadeIn }"),
+ ("import { applyStreamFadeIn }", "import { stopLabels } from './pocket.finish.js';\nimport { rewindMetadata, rememberChatVars } from './pocket.rewind.js';\nimport { drawPreview } from './pocket.stream.js';\nimport { applyStreamFadeIn }"),
  ('    async onProgressStreaming(messageId, text, isFinal) {', '''    async onProgressStreaming(messageId, text, isFinal) {
         if (isFinal) this.messageTextDom?.classList.remove('pocket-stream');'''),
  ('            // Token count update.', '''            if (!isFinal && this.type !== 'continue' && !this.toolCalls?.length && this.messageTextDom?.isConnected) {
@@ -67,11 +104,18 @@ patch('public/script.js',[
     let coreChat = chat.slice(window.pocketCut?.() || 0).filter(''')])
 patch('public/scripts/world-info.js',[('        await eventSource.emit(event_types.WORLDINFO_ENTRIES_LOADED,', '''        window.pocketWorld?.(globalLore, characterLore, chatLore, personaLore);
         await eventSource.emit(event_types.WORLDINFO_ENTRIES_LOADED,''')])
-patch('public/scripts/openai.js',[('await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);',"""await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);
+patch('public/scripts/openai.js',[
+ ("            while (true) {\n                const { done, value } = await reader.read();\n                if (done) return;\n                const rawData = value.data;\n                if (rawData === '[DONE]') return;\n                tryParseStreamingError(response, rawData);\n                const parsed = JSON.parse(rawData);", """            for await (const {parsed,end} of completionEvents(reader, signal)) {
+                if (end) {
+                    state.pocketEnd = end === 'ok' ? (!text.trim() && !toolCalls.length ? 'empty' : '') : end;
+                    if (state.pocketEnd) yield {text, swipes, logprobs:null, toolCalls, state};
+                    return;
+                }"""),
+('await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);',"""await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);
     const summary=window.pocketMemory?.();
     if(summary)eventData.chat.unshift({role:'system',content:'【已归档的前情】\\n'+summary});""")])
 api=d/'public/scripts/openai.js'
-api.write_text(api.read_text().replace("'Chat Completion API'","'生成失败'"))
+api.write_text("import {completionEvents} from '../pocket.finish.js';\n"+api.read_text().replace("'Chat Completion API'","'生成失败'"))
 for f in Path('mod').glob('pocket.*'):
  if f.name!='pocket.trash.js':shutil.copyfile(f,d/'public'/f.name)
 for x in Path('extras').glob('*'):
@@ -95,6 +139,7 @@ patch('public/scripts/extensions/regex/engine.js',[
  ("import { regexFromString }", "import { singleStory } from '../../../pocket.story.js';\nimport { regexFromString }"),
  ("    allRegex.forEach((script) => {", """    if (isMarkdown && !isPrompt && placement === regex_placement.AI_OUTPUT) {
         finalString = singleStory(finalString, allRegex);
+        if (window.pocketNativeStory) finalString = finalString.replace(/<[/]?now_plot>/gi, '');
     }
     allRegex.forEach((script) => {"""),(
  "case SCRIPT_TYPES.PRESET: {\n            if (allowedOnly",

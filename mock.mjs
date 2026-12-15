@@ -30,6 +30,8 @@ await failure(()=>new Response(null,{status:302}),/跳转/);
 await failure(()=>new Response('SECRET',{status:401}),/密钥无效/);
 await failure(()=>new Response('<html>SECRET'),/格式异常/);
 await failure(()=>{throw new TypeError('SECRET',{cause:{code:'ENOTFOUND'}})},/域名/);
+await failure(()=>Response.json({error:{code:'content_filter',message:'SECRET'}},{status:400}),/拦截/);
+await failure(()=>Response.json({choices:[{message:{refusal:'SECRET'}}]}),/拦截/);
 console.log('PASS relay errors and redaction');
 
 // Exercise the same routes the WebView calls, including switching from a 0.2.0 config.
@@ -65,6 +67,7 @@ req.body.stream=false;await routes[url](req,res);assert.equal(response.choices[0
 await routes[path]({path,body:{text:'旧楼层'}},res);assert.equal(response.text,'记忆');
 cut=true;await routes[path]({path,body:{text:'旧楼层'}},res);assert.match(response.error.message,/原楼层已保留/);
 assert.equal(sent,4);
+await failure(()=>Response.json({candidates:[{finishReason:'SAFETY'}]}),/拦截/);
 for(const status of [400,403,429,503]){
  let count=0;await failure(()=>{count++;return Response.json({error:{message:'SECRET'}},{status})},/Vertex/);
  assert.equal(count,1);
