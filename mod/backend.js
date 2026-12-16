@@ -84,14 +84,14 @@ export function pocket(app){
    const r=await fetch(url+'/models',{headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(12000)});
    if(!r.ok){
     await r.body?.cancel();
-    return res.status(502).json({message:[401,403].includes(r.status)?'中转站拒绝读取列表，请检查密钥和权限':'该站未提供列表，可手动填写模型 ID'});
+    return res.status(502).json({message:[401,403].includes(r.status)?'中转站拒绝读取列表，请检查密钥和权限':'中转站未提供列表（HTTP '+r.status+'）'});
    }
    const data=await r.json();
    const rows=Array.isArray(data)?data:(data?.data??data?.models);
    const ids=[...new Set(rows.map(v=>typeof v==='string'?v:v?.id).filter(v=>validModel(v,false)&&v!==key))];
    if(!ids.length)throw Error();
    res.json({ids});
-  }catch{return res.status(502).json({message:'无法读取模型列表，可重试或手动填写模型 ID'})}
+  }catch(e){return res.status(502).json({message:e.name==='TimeoutError'?'获取列表超时':e.cause?.code?networkFailure(e):'没有读取到可用的模型 ID'})}
  });
  const root='/api/backends/chat-completions';
  app.post(root+'/status',(req,res)=>res.json({data:[{id:chosen(config())}]}));

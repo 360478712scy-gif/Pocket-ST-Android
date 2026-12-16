@@ -27,10 +27,10 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.7.0</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.7.1</a>';
 const defaultModel='gemini-4-hydrogen';
 const selectedModel=()=>config[config.provider==='vertex'?'vertexModel':'relayModel']||defaultModel;
-const modelNames={'gemini-4-hydrogen':'Gemini 4H','gemini-4-neon':'Gemini 4 Neon',
+const modelNames={'gemini-4-hydrogen-free':'Gemini 4H 福利版','gemini-4-hydrogen':'Gemini 4H','gemini-4-neon':'Gemini 4 Neon',
  'gemini-3.1-pro-preview':'Gemini 3.1 Pro Preview','gemini-3-flash-preview':'Gemini 3 Flash Preview',
  'gemini-2.5-flash':'Gemini 2.5 Flash','gemini-2.5-pro':'Gemini 2.5 Pro','gemini-2.5-flash-lite':'Gemini 2.5 Flash Lite'};
 const modelName=id=>Object.hasOwn(modelNames,id)?modelNames[id]:id;
@@ -38,16 +38,20 @@ function syncModel(){
  o.custom_model=selectedModel();
  st.setOnlineStatus(modelName(selectedModel()));
 }
-function modelPicker(connection,current,apply){
+async function relayModels(connection){
+ const {ids}=await post('/pocket/models',{url:connection.url,key:connection.key});
+ return ids;
+}
+function modelPicker(connection,current,apply,initial=null){
  const direct=connection.provider==='vertex';
  sheet('选择模型','<div id="pickModel"><p id="modelInfo"></p>'+
   '<div class="bar"><input id="modelSearch" type="text" maxlength="200" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="搜索或输入完整模型 ID" aria-label="搜索或输入完整模型 ID">'+
-  (direct?'':btn('loadModels','rotate',' 获取列表'))+'</div><p id="modelNote" role="status"></p><div id="modelRows"></div></div>');
+  (direct?'':btn('loadModels','rotate',' 刷新'))+'</div><p id="modelNote" role="status"></p><div id="modelRows"></div></div>');
  const rows=$('#modelRows'),query=$('#modelSearch'),note=$('#modelNote'),load=$('#loadModels');
  $('#modelInfo').textContent=(direct?'Vertex AI':'中转站')+' · 当前使用 '+current;
- const suggestions=direct?['gemini-3.1-pro-preview','gemini-3-flash-preview','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-pro']:[defaultModel,'gemini-4-neon'];
- let choices=[...new Set([current,...suggestions])],saving=false;
- note.textContent=direct?'常用选项，实际可用范围取决于 Google 项目权限。':'常用选项。点「获取列表」查询当前中转站。';
+ const suggestions=direct?['gemini-3.1-pro-preview','gemini-3-flash-preview','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-pro']:[];
+ let choices=direct?[...new Set([current,...suggestions])]:[],saving=false;
+ note.textContent=direct?'常用选项，实际可用范围取决于 Google 项目权限。':'正在查询当前密钥的模型…';
  function draw(){
   const input=query.value.trim(),term=input.toLowerCase();
   rows.replaceChildren();
@@ -74,19 +78,26 @@ function modelPicker(connection,current,apply){
    if(shown++===100)break;
    row(id);
   }
-  if(input&&!choices.includes(input))row(input,true);
+  if(input&&!choices.includes(input)&&(!shown||!choices.some(id=>modelName(id).toLowerCase()===term)))row(input,true);
   if(shown>100){const p=document.createElement('p');p.textContent='还有更多模型，输入名称搜索';rows.append(p)}
  }
  query.oninput=draw;draw();
  if(load)load.onclick=async()=>{
   load.disabled=true;note.textContent='正在获取模型列表…';
   try{
-   const {ids}=await post('/pocket/models',{url:connection.url,key:connection.key});
+   const ids=initial||await relayModels(connection);initial=null;
    if(!rows.isConnected)return;
-   choices=ids;note.textContent='已读取 '+ids.length+' 个模型，请选择支持聊天的模型。';
+   choices=ids;
+   note.textContent=ids.length===1?(ids[0]===current?'当前密钥仅提供这一个模型，已选中。':'当前密钥仅提供下方模型，点选即可切换。')
+    :(ids.includes(current)?'已读取 '+ids.length+' 个模型，请选择支持聊天的模型。':'原模型不在本次列表中，请从下方选择。');
    draw();
-  }catch(e){note.textContent=e.message}finally{load.disabled=false}
+  }catch(e){
+   if(!rows.isConnected)return;
+   choices=[];draw();
+   note.textContent=e.message+'。也可以输入完整模型 ID。';
+  }finally{load.disabled=false}
  };
+ if(load)load.click();
 }
 function switchModel(){
  if(busy())return say('请等本次回复或总结完成');
@@ -109,13 +120,13 @@ function setup(){
  '<div id="hint">密钥只保存在这台手机上。</div><button class="primary" type="submit">下一步，选择角色 '+icon('arrow-right')+'</button></form>'+update+'</div>';
  $('#station').value=config.url;$('#eye').ariaLabel='显示或隐藏密钥';
  const drafts={relay:config.relayModel||defaultModel,vertex:config.vertexModel||defaultModel};
- let provider;
+ let provider,manualRelay=false;
  const display=()=>$('#selectModel span').textContent=modelName(drafts[provider]);
  function connection(){
   let url=$('#station').value.trim();if(url&&!url.includes('://'))url='https://'+url;
   return {provider,url:provider==='vertex'?'':url,key:$('#secret').value};
  }
- act('#selectModel',()=>modelPicker(connection(),drafts[provider],id=>{drafts[provider]=id;display()}));
+ act('#selectModel',()=>modelPicker(connection(),drafts[provider],id=>{drafts[provider]=id;if(provider==='relay')manualRelay=true;display()}));
  const hint=()=>{
   const saved=provider==='vertex'?config.vertexSaved:config.relaySaved&&$('#station').value.trim()===config.url;
   $('#secret').required=!saved;
@@ -132,15 +143,38 @@ function setup(){
   $('#hint').textContent=direct?'对话和总结将直接发送至 Google。':'请仅使用可信的中转站。密钥保存在本机。';
   $('#hint').className='';$('#secret').value='';$('#secret').type='password';$('#eye').innerHTML=icon('eye');hint();
  }
- $('#station').oninput=hint;
+ $('#station').oninput=()=>{manualRelay=false;hint()};
+ $('#secret').oninput=()=>{if(provider==='relay')manualRelay=false};
  act('#relay',()=>choose('relay'));act('#vertex',()=>choose('vertex'));
  choose(config.provider||'relay');
  if(config.ready)act('#cancel',gallery);
  act('#eye',()=>{const s=$('#secret');s.type=s.type==='password'?'text':'password';$('#eye').innerHTML=icon(s.type==='password'?'eye':'eye-slash')});
  $('#access').onsubmit=async e=>{
   e.preventDefault();
-  try{config=await post('/pocket/config',{...connection(),model:drafts[provider]});gallery()}
-  catch(err){$('#hint').textContent=err.message;$('#hint').className='error'}
+  const form=e.currentTarget,info=connection(),submit=form.querySelector('.primary');
+  if(submit.disabled)return;
+  const changed=provider==='relay'&&!manualRelay&&(info.key.trim()||info.url!==config.url);
+  const fields=[...form.elements].filter(el=>!el.disabled);
+  for(const el of fields)el.disabled=true;
+  const hint=form.querySelector('#hint');
+  let notice='';
+  try{
+   if(changed){
+    hint.textContent='正在核对这把密钥的模型…';
+    const ids=await relayModels(info).catch(()=>null);
+    if(!form.isConnected)return;
+    if(ids?.length===1 && ids[0]!==drafts.relay){
+     drafts.relay=ids[0];display();notice='当前密钥只有一个模型，已选用 '+modelName(ids[0]);
+    }else if(ids?.length>1&&!ids.includes(drafts.relay)){
+     hint.textContent='请先选择这把密钥支持的模型。';
+     modelPicker(info,drafts.relay,id=>{drafts.relay=id;manualRelay=true;display();hint.textContent='模型已选择，请点下一步保存。'},ids);
+     return;
+    }else if(!ids)notice='未能核对模型，请在「切换模型」中确认。';
+   }
+   config=await post('/pocket/config',{...info,model:drafts[info.provider]});
+   gallery();if(notice)say(notice);
+  }catch(err){hint.textContent=err.message;hint.className='error'}
+  finally{for(const el of fields)el.disabled=false}
  };
 }
 function upload(accept,cb,multiple=false){
