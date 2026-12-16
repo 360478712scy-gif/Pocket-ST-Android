@@ -22,5 +22,5 @@ with zipfile.ZipFile(apk) as outer:
   ids={a['identifier'] for a in p['prompt_order'][0]['order'] if a['enabled']}
   assert any('日本轻小说' in a.get('content','') and a['identifier'] in ids for a in p['prompts'])
   assert json.loads(z.read('default/content/settings.json'))['oai_settings']['custom_model']=='gemini-4-hydrogen'
-  print('PASS empty library, module inventory, preset, fixed model')
+  print('PASS empty library, module inventory, preset, default model')
 print(hashlib.sha256(apk.read_bytes()).hexdigest(),apk.name)

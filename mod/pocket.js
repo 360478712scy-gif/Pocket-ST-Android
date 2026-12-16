@@ -27,18 +27,95 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.6.0</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.7.0</a>';
+const defaultModel='gemini-4-hydrogen';
+const selectedModel=()=>config[config.provider==='vertex'?'vertexModel':'relayModel']||defaultModel;
+const modelNames={'gemini-4-hydrogen':'Gemini 4H','gemini-4-neon':'Gemini 4 Neon',
+ 'gemini-3.1-pro-preview':'Gemini 3.1 Pro Preview','gemini-3-flash-preview':'Gemini 3 Flash Preview',
+ 'gemini-2.5-flash':'Gemini 2.5 Flash','gemini-2.5-pro':'Gemini 2.5 Pro','gemini-2.5-flash-lite':'Gemini 2.5 Flash Lite'};
+const modelName=id=>Object.hasOwn(modelNames,id)?modelNames[id]:id;
+function syncModel(){
+ o.custom_model=selectedModel();
+ st.setOnlineStatus(modelName(selectedModel()));
+}
+function modelPicker(connection,current,apply){
+ const direct=connection.provider==='vertex';
+ sheet('选择模型','<div id="pickModel"><p id="modelInfo"></p>'+
+  '<div class="bar"><input id="modelSearch" type="text" maxlength="200" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="搜索或输入完整模型 ID" aria-label="搜索或输入完整模型 ID">'+
+  (direct?'':btn('loadModels','rotate',' 获取列表'))+'</div><p id="modelNote" role="status"></p><div id="modelRows"></div></div>');
+ const rows=$('#modelRows'),query=$('#modelSearch'),note=$('#modelNote'),load=$('#loadModels');
+ $('#modelInfo').textContent=(direct?'Vertex AI':'中转站')+' · 当前使用 '+current;
+ const suggestions=direct?['gemini-3.1-pro-preview','gemini-3-flash-preview','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-pro']:[defaultModel,'gemini-4-neon'];
+ let choices=[...new Set([current,...suggestions])],saving=false;
+ note.textContent=direct?'常用选项，实际可用范围取决于 Google 项目权限。':'常用选项。点「获取列表」查询当前中转站。';
+ function draw(){
+  const input=query.value.trim(),term=input.toLowerCase();
+  rows.replaceChildren();
+  function row(id,manual=false){
+   const b=document.createElement('button'),text=document.createElement('span');
+   const title=manual?'使用此 ID':modelName(id);
+   text.textContent=title;
+   if(title!==id){const small=document.createElement('small');small.textContent=id;text.append(small)}
+   b.append(text);
+   if(current===id){b.className='chosen';b.insertAdjacentHTML('beforeend',icon('check'))}
+   b.onclick=async()=>{
+    if(saving)return;
+    if(direct&&!/^gemini-[a-zA-Z0-9._-]+$/.test(id)){note.textContent='请填写以 gemini- 开头的模型 ID';return}
+    if(/^(sk-|AIza|Bearer )/i.test(id)){note.textContent='这里需要模型 ID，请勿填写密钥';return}
+    saving=true;
+    try{await apply(id);if(rows.isConnected)hide()}
+    catch(e){note.textContent=e.message}finally{saving=false}
+   };
+   rows.append(b);
+  }
+  let shown=0;
+  for(const id of choices){
+   if(term&&!(id+' '+modelName(id)).toLowerCase().includes(term))continue;
+   if(shown++===100)break;
+   row(id);
+  }
+  if(input&&!choices.includes(input))row(input,true);
+  if(shown>100){const p=document.createElement('p');p.textContent='还有更多模型，输入名称搜索';rows.append(p)}
+ }
+ query.oninput=draw;draw();
+ if(load)load.onclick=async()=>{
+  load.disabled=true;note.textContent='正在获取模型列表…';
+  try{
+   const {ids}=await post('/pocket/models',{url:connection.url,key:connection.key});
+   if(!rows.isConnected)return;
+   choices=ids;note.textContent='已读取 '+ids.length+' 个模型，请选择支持聊天的模型。';
+   draw();
+  }catch(e){note.textContent=e.message}finally{load.disabled=false}
+ };
+}
+function switchModel(){
+ if(busy())return say('请等本次回复或总结完成');
+ const connection={provider:config.provider,url:config.url};
+ modelPicker(connection,selectedModel(),async model=>{
+  if(busy())throw Error('请等本次回复或总结完成');
+  config=await post('/pocket/config',{...connection,model});
+  syncModel();status();say('已切换至 '+modelName(selectedModel()));
+ });
+}
 function setup(){
  document.body.classList.remove('reading');
  view.innerHTML='<header>'+brand+(config.ready?btn('cancel','xmark'):'<small>01  /  02</small>')+'</header>'+
- '<div class="wrap"><div class="scene"><span>GEMINI 4H</span><h1>今夜，翻开新篇</h1></div>'+
+ '<div class="wrap"><div class="scene"><span>POCKET ST</span><h1>今夜，翻开新篇</h1></div>'+
  '<form id="access" autocomplete="off"><h2>'+(config.ready?'切换连接':'选择连接方式')+'</h2>'+
  '<div id="providers" role="group" aria-label="连接方式">'+btn('relay','plug',' 中转站')+btn('vertex','cloud',' Vertex AI')+'</div><p id="guide"></p>'+
  '<div id="relayAddress"><label for="station">中转地址</label><input id="station" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com/v1" required></div>'+
  '<label for="secret" id="keyLabel">API Key</label><div class="pass"><input id="secret" type="password" required placeholder="'+(config.ready?'换站需重新填写密钥':'粘贴你的密钥')+'" autocomplete="off" spellcheck="false">'+btn('eye','eye')+'</div>'+
+ '<label for="selectModel">对话与总结模型</label><button type="button" id="selectModel"><span></span>'+icon('chevron-down')+'</button>'+
  '<div id="hint">密钥只保存在这台手机上。</div><button class="primary" type="submit">下一步，选择角色 '+icon('arrow-right')+'</button></form>'+update+'</div>';
  $('#station').value=config.url;$('#eye').ariaLabel='显示或隐藏密钥';
+ const drafts={relay:config.relayModel||defaultModel,vertex:config.vertexModel||defaultModel};
  let provider;
+ const display=()=>$('#selectModel span').textContent=modelName(drafts[provider]);
+ function connection(){
+  let url=$('#station').value.trim();if(url&&!url.includes('://'))url='https://'+url;
+  return {provider,url:provider==='vertex'?'':url,key:$('#secret').value};
+ }
+ act('#selectModel',()=>modelPicker(connection(),drafts[provider],id=>{drafts[provider]=id;display()}));
  const hint=()=>{
   const saved=provider==='vertex'?config.vertexSaved:config.relaySaved&&$('#station').value.trim()===config.url;
   $('#secret').required=!saved;
@@ -46,12 +123,12 @@ function setup(){
  };
  function choose(next){
   if(provider===next)return;
-  provider=next;
+  provider=next;display();
   const direct=next==='vertex';
   for(const id of ['relay','vertex'])$('#'+id).setAttribute('aria-pressed',String(next===id));
   $('#relayAddress').hidden=direct;$('#station').disabled=direct;
   $('#keyLabel').textContent=direct?'Google Cloud API Key':'API Key';
-  $('#guide').textContent=direct?'直连 Google Vertex AI，使用快捷模式密钥。':'使用支持 Gemini 4H 的 OpenAI 兼容中转站。';
+  $('#guide').textContent=direct?'直连 Google Vertex AI，使用快捷模式密钥。':'请使用兼容 OpenAI 聊天接口的中转站。';
   $('#hint').textContent=direct?'对话和总结将直接发送至 Google。':'请仅使用可信的中转站。密钥保存在本机。';
   $('#hint').className='';$('#secret').value='';$('#secret').type='password';$('#eye').innerHTML=icon('eye');hint();
  }
@@ -61,8 +138,8 @@ function setup(){
  if(config.ready)act('#cancel',gallery);
  act('#eye',()=>{const s=$('#secret');s.type=s.type==='password'?'text':'password';$('#eye').innerHTML=icon(s.type==='password'?'eye':'eye-slash')});
  $('#access').onsubmit=async e=>{
-  e.preventDefault();let url=$('#station').value.trim();if(!url.includes('://'))url='https://'+url;
-  try{config=await post('/pocket/config',{provider,url:provider==='vertex'?'':url,key:$('#secret').value});gallery()}
+  e.preventDefault();
+  try{config=await post('/pocket/config',{...connection(),model:drafts[provider]});gallery()}
   catch(err){$('#hint').textContent=err.message;$('#hint').className='error'}
  };
 }
@@ -93,7 +170,7 @@ async function importCards(files){
  }finally{importing=false}
 }
 function gallery(){
- hide();document.body.classList.remove('reading');st.setOnlineStatus('Gemini 4H');
+ hide();document.body.classList.remove('reading');syncModel();
  const empty=!st.characters.length;
  view.innerHTML='<header>'+brand+btn('connect',config.provider==='vertex'?'cloud':'plug',config.provider==='vertex'?' Vertex AI':' 中转站')+'</header><div class="wrap"><div class="shelf"><div><h1>我的书架</h1><p>'+(empty?'再导入一张角色卡，就可以开始了。':'轻触封面继续，进度自动保存。')+'</p></div>'+(empty?'<small>02  /  02</small>':btn('addCard','plus',' 导入'))+'</div><div id="books"></div>'+(empty?'<div id="empty">'+icon('book-open')+'<h2>导入第一张角色卡</h2><p>在手机文件中选择原始 PNG、JSON 或 CHARX 文件，可一次选择多张。</p><button id="addCard" class="primary">'+icon('folder-open')+' 选择文件</button></div>':'')+btn('recycle','box-archive',' 回收站')+'<p class="tip">只打开信任的卡片。卡内脚本可读取对话和加载外部资源。</p>'+update+'</div>';
  act('#recycle',recycle);
@@ -131,7 +208,7 @@ async function openBook(i,b){
   act('#back',back);act('#presets',presets);act('#tools',tools);
   await st.selectCharacterById(i,{switchMenu:false});
   if(String(st.this_chid)!==String(i))throw Error('尚在保存');
-  st.setOnlineStatus('Gemini 4H');$('#send_textarea').setAttribute('connected_text','说点什么，或描述行动…');$('#send_textarea').placeholder='说点什么，或描述行动…';fold();
+  syncModel();$('#send_textarea').setAttribute('connected_text','说点什么，或描述行动…');$('#send_textarea').placeholder='说点什么，或描述行动…';fold();
  }catch(err){console.warn(err);gallery();say('无法打开角色，请稍后再试')}finally{opening=false;status()}
 }
 function back(){
@@ -142,7 +219,7 @@ function back(){
  return false;
 }
 function status(){
- if(!$('#state'))return;const next=compacting?'正在整理前情…':opening?'正在打开…':st.isGenerating()?'正在回复…':config.provider==='vertex'?'Gemini 4H · Vertex':'Gemini 4H';const label=pureProfile()?'纯爱 · '+next:next;if($('#state').textContent!==label)$('#state').textContent=label;
+ if(!$('#state'))return;const next=compacting?'正在整理前情…':opening?'正在打开…':st.isGenerating()?'正在回复…':modelName(selectedModel())+(config.provider==='vertex'?' · Vertex':'');const label=pureProfile()?'纯爱 · '+next:next;if($('#state').textContent!==label)$('#state').textContent=label;
 }
 const record=()=>st.chat_metadata?.pocket;
 function signature(n){
@@ -268,7 +345,8 @@ async function redo(){
 }
 function tools(){
  if(busy())return say('请等待当前回复完成');
- sheet('故事选项',btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('rewind','code-branch','回溯到指定楼层')+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
+ sheet('故事选项',btn('changeModel','microchip','切换模型')+btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('rewind','code-branch','回溯到指定楼层')+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
+ act('#changeModel',switchModel);
  act('#cardPrefs',bookSettings);if($('#pure'))act('#pure',pureDialog);act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',redo);
  act('#rewind',()=>rewindList());
  act('#plain',()=>{

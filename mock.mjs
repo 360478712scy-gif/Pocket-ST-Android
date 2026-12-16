@@ -7,7 +7,7 @@ let response;
 const res={json:x=>response=x,status(n){this.code=n;return this},once(){},type(){},end(s){response=s}};
 const config=routes['/pocket/config'];
 config({body:{url:'http://invalid.com',key:'bad'}},res);assert.equal(res.code,400);
-config({body:{url:'https://example.invalid/v1/chat/completions',key:'mock'}},res);assert.deepEqual(response,{url:'https://example.invalid/v1',ready:true,provider:'relay',relaySaved:true,vertexSaved:false});
+config({body:{url:'https://example.invalid/v1/chat/completions',key:'mock'}},res);assert.deepEqual(response,{url:'https://example.invalid/v1',ready:true,provider:'relay',relayModel:'gemini-4-hydrogen',vertexModel:'gemini-4-hydrogen',relaySaved:true,vertexSaved:false});
 const url='/api/backends/chat-completions/generate';
 let broken=false;
 globalThis.fetch=async(u,init)=>{
@@ -19,7 +19,7 @@ await routes[url]({path:url,body:{model:'unsupported',stream:true,messages:[{rol
 assert.match(response,/DONE/);
 const path='/pocket/summary';await routes[path]({path,body:{text:'hi'}},res);assert.equal(response.text,'ok');
 broken=true;await routes[path]({path,body:{text:'hi'}},res);assert.equal(res.code,502);
-console.log('PASS HTTPS, URL normalization, credentials, model lock, streams, summary and truncation');
+console.log('PASS HTTPS, URL normalization, credentials, default model, streams, summary and truncation');
 async function failure(reply,pattern){
  globalThis.fetch=reply;
  await routes[url]({path:url,body:{messages:[{role:'user',content:'test'}]}},res);
@@ -88,3 +88,42 @@ assert.equal(previewText('<scene_time>clock</scene_time><now_plot>雨停了。</
 assert.equal(previewText('你好\n<UpdateVariable>secret'), '你好');
 assert.equal(previewText('正文<!--private'), '正文');
 console.log('PASS text preview');
+
+const list=routes['/pocket/models'];
+let lookups=0;
+globalThis.fetch=async(u,init)=>{
+ lookups++;assert.equal(u,'https://example.invalid/v1/models');
+ assert.equal(init.headers.Authorization,'Bearer old-relay');
+ assert.equal(init.redirect,'error');
+ return Response.json({data:[{id:'test/alpha:free'},{id:'test/alpha:free'},{id:'gemini-4-neon'},{id:'old-relay'},{id:'<invalid>'}]});
+};
+await list({body:{url:'https://other.invalid/v1'}},res);
+assert.equal(lookups,0);
+await list({body:{url:'https://example.invalid/v1/'}},res);
+assert.equal(lookups,1);
+assert.deepEqual(response.ids,['test/alpha:free','gemini-4-neon']);
+config({body:{}},res);assert.equal(response.provider,'vertex');
+config({body:{provider:'vertex',model:'gemini-bad/path'}},res);
+assert.match(response.message,/ID/);
+config({body:{provider:'vertex',model:'gemini-2.5-flash'}},res);
+assert.equal(response.vertexModel,'gemini-2.5-flash');
+let used=[];
+globalThis.fetch=async(u,init)=>{
+ used.push(u);
+ return Response.json({candidates:[{content:{parts:[{text:'OK'}]},finishReason:'STOP'}]});
+};
+await routes[url](req,res);await routes[path]({path,body:{text:'test'}},res);
+assert.deepEqual(used,Array(2).fill('https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent'));
+config({body:{provider:'relay',url:'https://example.invalid/v1',model:'test/alpha:free'}},res);
+assert.equal(response.relayModel,'test/alpha:free');
+assert.equal(response.vertexModel,'gemini-2.5-flash');
+routes['/api/backends/chat-completions/status']({},res);
+assert.equal(response.data[0].id,'test/alpha:free');
+used=[];
+globalThis.fetch=async(u,init)=>{
+ used.push(JSON.parse(init.body).model);
+ return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}]});
+};
+await routes[url](req,res);await routes[path]({path,body:{text:'test'}},res);
+assert.deepEqual(used,['test/alpha:free','test/alpha:free']);
+console.log('PASS model discovery, independent selection, chat + summary for both routes');

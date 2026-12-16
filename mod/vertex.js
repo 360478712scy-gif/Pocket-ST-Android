@@ -1,13 +1,13 @@
 // Vertex AI express mode. Never derive the destination from a relay URL.
 import { once } from 'node:events';
-const endpoint='https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:';
+const endpoint='https://aiplatform.googleapis.com/v1/publishers/google/models/';
 export class VertexError extends Error {}
 function errorFor(status){
  return new VertexError(({
   400:'Vertex 未接受请求，请确认使用 Vertex AI 的 Google Cloud API Key，并检查上下文长度。',
   401:'Vertex 密钥无效，请重新填写 Google Cloud API Key。',
   403:'Vertex 拒绝了请求，请检查密钥限制、API 启用状态和项目权限。',
-  404:'当前 Vertex 项目无法使用 Gemini 4H，请检查模型权限。',
+  404:'当前 Vertex 项目无法使用这个模型，请检查模型 ID 和权限。',
   429:'Vertex 配额不足或请求过于频繁，请稍后重试。',
   503:'Vertex 暂时繁忙，请稍后重试。'
  })[status]||'Vertex 请求失败（'+status+'）');
@@ -77,7 +77,7 @@ async function* frames(stream){
  if(buffer.trim().startsWith('data:'))yield JSON.parse(buffer.trim().slice(5));
 }
 export async function vertex(p,key,signal,res,sum){
- const url=endpoint+(p.stream?'streamGenerateContent?alt=sse':'generateContent');
+ const url=endpoint+encodeURIComponent(p.model)+':'+(p.stream?'streamGenerateContent?alt=sse':'generateContent');
  const r=await fetch(url,{method:'POST',signal,redirect:'error',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify(toVertex(p))});
  if(!r.ok){await r.body?.cancel();throw errorFor(r.status)}
  const sse=r.headers.get('content-type')?.includes('text/event-stream');

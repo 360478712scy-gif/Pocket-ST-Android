@@ -7,11 +7,17 @@
 ## 开始使用
 
 1. 使用 Android 11 及以上的 ARM64 手机，更新 Android System WebView，建议预留至少 1 GB 空间。首次打开需等待本地文件解压。
-2. 选择「Vertex AI」只需填写 [Google Cloud 快捷模式密钥](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference)，直连 Google 的 Gemini 4H。也可选择「中转站」并填入可信的 HTTPS 地址和 API Key。中转必须兼容 OpenAI Chat Completions 并提供 `gemini-4-hydrogen`。支持域名、含版本号的地址和完整的 /chat/completions 地址。自定义路径填到版本号。首次保存只校验格式，发送消息时才调用模型。
+2. 选择「中转站」并填入可信的 OpenAI 兼容 HTTPS 地址和 API Key，或选择「Vertex AI」填写 Google Cloud 快捷模式密钥。点「对话与总结模型」选择模型。旧配置默认沿用 Gemini 4H。中转站支持域名、含版本号的地址和完整的 /chat/completions 地址。自定义路径填到版本号。
 3. 在书架上点「选择文件」或「导入」。可多选 PNG、JSON 或 CHARX 角色卡。请保留卡片原文件，截图和被压缩过的普通图片可能丢失角色数据。
 4. 轻触封面，按卡片说明开始。部分开场菜单、角色状态栏和变量更新依赖卡片脚本或外部网站。先确认卡片来源，再决定是否启用脚本。可从右上角「…」重新管理。
 5. 点「预设」搜索并开关条目，默认使用 v0.86 和日本轻小说文风。可导入包含 prompts 和 prompt_order 的 ST 聊天补全 JSON。自选预设导入提示词及其顺序，不导入地址、模型和第三方执行脚本。
 6. 点「…」选择开场、更改称呼、重新生成、查看历史或整理记忆。
+
+## 切换模型
+
+- 聊天里点「… → 切换模型」，从下一次请求开始生效。当前连接下所有卡片的对话、重新生成和大总结共用所选模型。不会重新开局。
+- 中转站可以点「获取列表」请求该站的 /models，或搜索并使用完整模型 ID。列表可能包含非聊天模型，请选择支持 Chat Completions 的模型。
+- Vertex AI 使用常用选项，支持填写完整的 Gemini 模型 ID。参见 [Google 快捷模式说明](https://docs.cloud.google.com/gemini/platform/models/start/express-mode)。两条线路分别记住选择。常用选项不代表当前密钥具有对应权限。保存配置不会发送测试对话。
 
 ## 管理角色卡和存档
 
