@@ -816,7 +816,7 @@ function createAdapter() {
           if (hit) hit.disabled = !regexDiff[def.id];
         }
       }
-      await pm.savePreset(name, savedPreset, { skipUpdate: true });
+      await pm.savePreset(name, savedPreset, { skipUpdate: true, redraw: !!regexKeys.length });
       savedToFile = true;
     }
 
@@ -869,14 +869,14 @@ function getStyle(p) {
 
 function readBoolPref(key, fallback) {
   try {
-    const v = W.localStorage.getItem(key);
+    const v = pocket.readProtocol(key) ?? W.localStorage.getItem(key);
     if (v === '1' || v === 'true') return true;
     if (v === '0' || v === 'false') return false;
   } catch { }
   return fallback;
 }
 function writeBoolPref(key, val) {
-  try { W.localStorage.setItem(key, val ? '1' : '0'); } catch { }
+  pocket.saveProtocol(key, val ? '1' : '0');
 }
 const readBdsmPref = () => readBoolPref(BDSM_PREF_KEY, false);
 const writeBdsmPref = v => writeBoolPref(BDSM_PREF_KEY, !!v);
@@ -2077,6 +2077,14 @@ host.id = HOST_ID;
 const root = host.attachShadow({ mode: 'open' });
 const styleEl = D.createElement('style');
 styleEl.textContent = WINDOW_CSS + "\n/* 仅补充原版没有的控件。沿用面板原有配色、字阶、选中态和手机布局。 */\n.lab-find { gap: 6px; min-height: 38px; color: var(--ink2); font-size: var(--fs-1); }\n.lab-find:hover { color: var(--ink); }\n.lab-find .glyph, .lab-search .glyph { width: 18px; height: 18px; flex: none; }\n.lab-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }\n.hub .fold > summary small { color: var(--ink3); font-size: var(--fs-1); font-weight: 400; margin-left: auto; }\n.hub [data-setting] > .set-row { border-bottom: 1px solid var(--line); }\n.hub :is(.ratio, .ratio-top) small { color: var(--ink2); font-size: var(--fs-1); }\n.hub .quiet { white-space: nowrap; }\n.word-range { padding: 2px 0 12px; border-bottom: 1px solid var(--line); }\n.word-fields { display: grid; grid-template-columns: minmax(0,1fr) 40px minmax(0,1fr); gap: 4px; }\n.word-link { display: grid; place-items: center; padding: 0; color: var(--ink3); min-height: 42px; }\n.word-link svg { width: 24px; height: 24px; pointer-events: none; }\n.word-link[aria-pressed=\"true\"], .word-link:hover { color: var(--brass); }\n.word-link:focus-visible { outline: 1px solid var(--brass); outline-offset: -2px; }\n.word-range .word-budget { color: var(--ink3); font-size: var(--fs-1); }\n.word-fields label { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-width: 0;\n  color: var(--ink2); font-size: var(--fs-1); border: 1px solid var(--line2); background: var(--surface); }\n.word-fields label:focus-within { border-color: var(--brass); }\n.word-fields span { flex: none; }\n.word-fields input { flex: 1; min-width: 0; width: 0; min-height: 42px; background: transparent;\n  padding: 0; font: 16px/1.5 var(--sans); font-variant-numeric: tabular-nums; text-align: right;\n  color: var(--ink); border: 0; outline: 0; }\n.word-range small { display: block; color: var(--ink2); font-size: var(--fs-1); line-height: 1.6; }\n.word-range #word-hint { margin: 9px 0 2px; }\n.word-range .word-error { color: var(--rose); }\n.word-actions { display: flex; align-items: center; gap: 0 14px; flex-wrap: wrap; }\n.word-actions small { margin-right: auto; color: var(--ink3); }\n@media (max-width: 400px) {\n  .word-fields { grid-template-columns: minmax(0,1fr) 32px minmax(0,1fr); gap: 0; }\n  .word-fields label span:last-child { display: none; }\n  .word-fields label { padding: 0 5px; gap: 3px; }\n  .word-actions { column-gap: 10px; }\n}\n.lab-result:hover { background: var(--raise); }\n.lab-search {display:flex;position:sticky;top:0;z-index:2;align-items:center;gap:10px;min-height:50px;padding:0 14px;border:1px solid var(--brass);\n  background:var(--surface);color:var(--brass);}\n.lab-search input {flex:1;min-width:0;border:none;color:var(--ink);background:transparent;font:16px/2 var(--sans);outline:none;}\n.lab-results {display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin-top:14px;}\n.lab-result {display:flex;justify-content:space-between;align-items:center;min-width:0;gap:8px;min-height:50px;\n  border-bottom:1px solid var(--line);text-align:left;color:var(--ink);}\n.lab-result b {font-weight:500;}\n.lab-result span {color:var(--ink3);font-size:var(--fs-1);white-space:nowrap;}\n.lab-located:focus {outline:2px solid var(--brass);outline-offset:3px;}\n\n@media (max-width: 720px) {\n  .hub .staff { overflow: auto hidden; }\n  .hub .staff-tab { flex: 1 0 60px; }\n  .lab-find { width: 44px; min-height: 44px; }\n  .lab-find span, .hub .fold > summary small { display: none; }\n  .lab-pairs, .lab-results { grid-template-columns: minmax(0, 1fr); }\n  .hub .quiet { min-height: 44px; }\n}\n@media (max-height: 510px) {\n  .hub .staff-tab { min-height: 44px; }\n  .hub .modal-foot { padding-block: 4px; }\n}";
+// Seven sections fit without a sideways swipe on phone screens.
+styleEl.textContent += `@media (max-width:720px) {
+  .dialogue > .staff {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;min-width:0;}
+  .staff .staff-tab {min-width:0;width:100%;padding-inline:0;letter-spacing:0;white-space:nowrap}
+  .staff .staff-top {display:none}
+  .dialogue > .detail {min-width:0}
+  .dialogue > header .hd-title {min-width:0}
+}`;
 root.appendChild(styleEl);
 
 const grainRes = makeGrain();
@@ -2623,7 +2631,7 @@ async function commitSave() {
     ui.saving = false;
     renderAll({ keepScroll: true });
     showToast((res && res.note) || '已保存', false);
-    try { /* mobile toolbar */ } catch { }
+    quickBar.sync();
     return true;
   } catch (err) {
     ui.saving = false;
@@ -4116,6 +4124,35 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .qb-pill:hover { color: var(--ink); border-color: var(--line2); }
 .qb-pill.hot { color: var(--rose); border-color: var(--rose); background: var(--rose-wash); }
+/* A single touch row above the phone composer, with the same actions as Hemini. */
+:host { margin:0 0 6px; width:100%; min-width:0; container-type:inline-size; }
+.qb-bar,.qb-fold-row { flex-wrap:nowrap; gap:4px; padding:0; border:0; }
+.qb-left,.qb-right { flex-wrap:nowrap; gap:4px; }
+.qb-lbl { color:var(--ink2); letter-spacing:0; font-size:12px; }
+.qb-sep,.qb-short { display:none; }
+.qb-lv,.qb-bdsm,.qb-sum,.qb-act { height:34px; min-width:0; padding:0; touch-action:manipulation; }
+.qb-lv,.qb-act { width:32px; }
+.qb-bdsm { width:54px; }
+.qb-sum { padding:0 7px; }
+.qb-act svg { width:18px; height:18px; }
+.qb-fold-row .qb-act { height:26px; }
+.qb-msg { display:none; }
+@container (max-width:430px) {
+  .qb-wide {display:none}
+  .qb-short {display:inline}
+}
+@container (max-width:369px) {
+  .qb-lbl {display:none}
+  .qb-left {flex:1;justify-content:space-evenly}
+}
+@container (max-width:311px) {
+  .qb-lv,.qb-act {width:28px}
+  .qb-bar,.qb-left,.qb-right {gap:2px}
+}
+@container (max-width:273px) {
+  .qb-bar,.qb-left {flex-wrap:wrap}
+}
+
 `;
 
 // 底栏与新手引导共用的线描小图标（描边跟随文字颜色）
@@ -4128,27 +4165,11 @@ const quickBar = (() => {
   let qbHost = null;
   let qbRoot = null;
   let qbBusy = false;
-  let qbMsg = '';
-  let qbMsgTimer = null;
   let qbState = { level: 0, bdsm: readBdsmPref(), canWrite: false, isHemini: false };
   let syncQueued = false;
-  let chatObs = null;
-
-  function findLatestAiContainer() {
-    const chat = D.getElementById('chat');
-    if (!chat) return null;
-    const allMes = Array.from(chat.querySelectorAll('.mes'));
-    let target = null;
-    for (let i = allMes.length - 1; i >= 0; i--) {
-      const m = allMes[i];
-      if (m.getAttribute('is_user') === 'true' || m.getAttribute('is_system') === 'true') continue;
-      target = m;
-      break;
-    }
-    if (!target) return null;
-    const block = target.querySelector('.mes_block');
-    const text = target.querySelector('.mes_text');
-    return { mes: target, block, text };
+  // Keep the controls outside virtualized messages and card frames.
+  function inputSlot() {
+    return D.querySelector('#form_sheld #send_form');
   }
 
   function unmount() {
@@ -4164,21 +4185,13 @@ const quickBar = (() => {
   }
 
   function setFlash(msg) {
-    qbMsg = msg || '';
-    if (qbMsgTimer) { try { clearTimeout(qbMsgTimer); } catch { } qbMsgTimer = null; }
+    if (!runtimeDisposed && msg && D.body.classList.contains('reading')) pocket.notify(msg);
     render();
-    if (qbMsg) {
-      qbMsgTimer = setTimeout(() => {
-        qbMsg = '';
-        qbMsgTimer = null;
-        render();
-      }, 2200);
-    }
   }
 
   function render() {
     if (!qbHost || !qbRoot) return;
-    qbHost.classList.toggle('light-ink', detectHostLight());
+    // Pocket's composer is always dark, including on light system themes.
     const folded = readQuickBarFold();
     const lv = qbState.level;
     const bdsm = qbState.bdsm;
@@ -4225,8 +4238,7 @@ const quickBar = (() => {
           '<span class="qb-sep" aria-hidden="true"></span>' +
           '<button type="button" class="' + bdsmCls + '" aria-pressed="' + (bdsm ? 'true' : 'false') + '" data-qb="bdsm" title="' + bdsmTitle + '"' + (dis ? ' disabled' : '') + '>BDSM</button>' +
           '<span class="qb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="' + sumCls + '" data-qb="summary" title="' + esc(sumTitle) + '">' + esc(sumLabel) + '</button>' +
-          (qbMsg ? '<span class="qb-msg">' + esc(qbMsg) + '</span>' : '') +
+          '<button type="button" class="' + sumCls + '" data-qb="summary" title="' + esc(sumTitle) + '">' + '<span class="qb-wide">' + esc(sumLabel) + '</span><span class="qb-short">' + (sb.busy?'…':'总结') + '</span></button>' +
         '</div>' +
         '<div class="qb-right">' +
           QB_GEAR_BTN +
@@ -4303,20 +4315,12 @@ const quickBar = (() => {
         }
       });
     }
-    if (slot.text && slot.block && slot.text.parentNode === slot.block) {
-      if (qbHost.parentNode !== slot.block || qbHost.previousElementSibling !== slot.text) {
-        slot.text.insertAdjacentElement('afterend', qbHost);
-      }
-    } else if (slot.block) {
-      if (qbHost.parentNode !== slot.block) slot.block.appendChild(qbHost);
-    } else if (slot.mes) {
-      if (qbHost.parentNode !== slot.mes) slot.mes.appendChild(qbHost);
-    }
+    if (qbHost.nextElementSibling !== slot) slot.before(qbHost);
   }
 
   async function sync() {
     if (runtimeDisposed) return;
-    const slot = findLatestAiContainer();
+    const slot = inputSlot();
     if (!slot) { unmount(); return; }
     try {
       const liveEnv = await adapter.load();
@@ -4340,23 +4344,7 @@ const quickBar = (() => {
   }
 
   function start() {
-    const bindChat = () => {
-      const chat = D.getElementById('chat');
-      if (!chat || typeof W.MutationObserver !== 'function') return false;
-      if (chatObs) chatObs.disconnect();
-      chatObs = new W.MutationObserver(() => scheduleSync());
-      chatObs.observe(chat, { childList: true });
-      cleanupFns.push(() => { if (chatObs) { chatObs.disconnect(); chatObs = null; } });
-      scheduleSync();
-      return true;
-    };
-    if (!bindChat() && D.body && typeof W.MutationObserver === 'function') {
-      const bodyObs = new W.MutationObserver(() => {
-        if (runtimeDisposed || bindChat()) bodyObs.disconnect();
-      });
-      bodyObs.observe(D.body, { childList: true, subtree: true });
-      cleanupFns.push(() => bodyObs.disconnect());
-    }
+    scheduleSync();
     try {
       const ctx = W.SillyTavern && typeof W.SillyTavern.getContext === 'function' ? pocket.context(W.SillyTavern.getContext()) : null;
       const es = ctx && ctx.eventSource;
@@ -4370,14 +4358,13 @@ const quickBar = (() => {
       }
     } catch { }
     cleanupFns.push(() => {
-      if (qbMsgTimer) { try { clearTimeout(qbMsgTimer); } catch { } qbMsgTimer = null; }
       unmount();
     });
   }
 
   return { start, sync, unmount, renderOnly: render, flash: setFlash };
 })();
-// Pocket uses its own header buttons.
+quickBar.start();
 // 生命周期回收：切预设、禁用脚本或页面卸载时彻底移除按钮监听、菜单项与弹窗
 try {
   SCRIPT_W.addEventListener('pagehide', disposeRuntime);

@@ -29,7 +29,7 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.8.0</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.8.1</a>';
 const defaultModel='gemini-4-hydrogen';
 const selectedModel=()=>config[config.provider==='vertex'?'vertexModel':'relayModel']||defaultModel;
 const modelNames={'gemini-4-hydrogen-free':'Gemini 4H 福利版','gemini-4-hydrogen':'Gemini 4H','gemini-4-neon':'Gemini 4 Neon',
@@ -316,7 +316,7 @@ function mount(){
   settings:o,
   getSelectedPresetName:()=>stock.name,
   getCompletionPresetByName:()=>structuredClone({...stock,prompts:o.prompts,prompt_order:o.prompt_order,extensions:o.extensions}),
-  savePreset:async()=>{keep();await refreshStory()},
+  savePreset:async(_name,_preset,options)=>{keep();if(options?.redraw)await refreshStory()},
   context:ctx=>({...ctx,getPresetManager:()=>bridge,chatCompletionSettings:o,
     extensionSettings:{...ctx.extensionSettings,preset_allowed_regex:{openai:[o.preset_settings_openai]}}}),
   legacyCut:cut,notify:say,
@@ -382,7 +382,7 @@ function presets(){
   if(!p.content && !p.marker && p.name?.startsWith('--/'))continue;
   const label=document.createElement('label');label.innerHTML='<div>'+escapeText(p.name||labels[k]||k)+'</div><input type="checkbox" role="switch">';
   const box=label.lastChild;box.entry=item;box.checked=!!item.enabled;box.disabled=k==='chatHistory';box.onchange=()=>{if(standardPreset)switchEntry(order(),item,box.checked);else item.enabled=box.checked;
-   keep();for(const el of $('#toggles').querySelectorAll('input'))if(el.entry)el.checked=el.entry.enabled};
+   keep();hemini?.syncQuickBar();for(const el of $('#toggles').querySelectorAll('input'))if(el.entry)el.checked=el.entry.enabled};
   $('#toggles').append(label)
  }
 }
