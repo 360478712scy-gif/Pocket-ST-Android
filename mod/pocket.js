@@ -1,3 +1,5 @@
+import {mountHemini} from './pocket.hemini.js';
+import {adaptStory,switchEntry} from './pocket.compat.js';
 import {branchChat} from './scripts/bookmarks.js';
 import {extension_settings} from './scripts/extensions.js';
 import {stopLabels} from './pocket.finish.js';
@@ -27,7 +29,7 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.7.1</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.8.0</a>';
 const defaultModel='gemini-4-hydrogen';
 const selectedModel=()=>config[config.provider==='vertex'?'vertexModel':'relayModel']||defaultModel;
 const modelNames={'gemini-4-hydrogen-free':'Gemini 4H 福利版','gemini-4-hydrogen':'Gemini 4H','gemini-4-neon':'Gemini 4 Neon',
@@ -239,13 +241,14 @@ async function openBook(i,b){
   document.body.classList.add('reading');
   view.innerHTML='<header>'+btn('back','arrow-left')+'<div id="title"><strong></strong><small id="state">正在打开…</small></div>'+btn('presets','sliders',' 预设')+btn('tools','ellipsis')+'</header>';
   $('#title strong').textContent=ch.name;
-  act('#back',back);act('#presets',presets);act('#tools',tools);
+  act('#back',back);act('#presets',()=>standardPreset&&hemini?hemini.open():presets());act('#tools',tools);
   await st.selectCharacterById(i,{switchMenu:false});
   if(String(st.this_chid)!==String(i))throw Error('尚在保存');
   syncModel();$('#send_textarea').setAttribute('connected_text','说点什么，或描述行动…');$('#send_textarea').placeholder='说点什么，或描述行动…';fold();
  }catch(err){console.warn(err);gallery();say('无法打开角色，请稍后再试')}finally{opening=false;status()}
 }
 function back(){
+ if(hemini?.back())return true;
  if($('dialog[open]'))return false;
  if(!modal.hidden){hide();return true}
  if(busy()){say('请先等待完成或停止生成');return true}
@@ -297,17 +300,33 @@ async function compact(manual=false){
  finally{compacting=false;status()}
 }
 function memory(){
- const n=cut();sheet('故事记忆','<p>每 24 层或长对话自动总结，保留最近 8 层。归档原文退出上下文，总结会随下一次对话发送。</p><div class="story">'+escapeText(n?record().text:'还没有总结。')+'</div>'+(n?'<details><summary>查看前 '+n+' 层原文</summary><div class="story"></div></details>':'')+'<button id="sum" class="primary">现在总结 · 保留最近 4 层</button>');
+ if(!hemini)return legacyMemory();
+ hide();hemini.openSummary()
+}
+function legacyMemory(){
+ const n=cut();sheet('原有故事记忆','<div class="story">'+escapeText(n?record().text:'没有旧摘要。')+'</div>'+(n?'<details><summary>查看前 '+n+' 层原文</summary><div class="story"></div></details>':'')+(!hemini?'<button id="sum" class="primary">现在总结 · 保留最近 4 层</button>':''));
  if(n)$('details').ontoggle=e=>{if(e.target.open)e.target.lastChild.textContent=st.chat.slice(0,n).map(m=>m.name+'：'+m.mes).join('\n\n')};
- act('#sum',()=>{hide();if(!busy())return compact(true)})
+ if(!hemini)act('#sum',()=>{hide();if(!busy())return compact(true)})
 }
 const labels={main:'主提示词',worldInfoBefore:'世界书 · 前置',worldInfoAfter:'世界书 · 后置',charDescription:'角色设定',charPersonality:'人物性格',scenario:'场景',personaDescription:'玩家设定',dialogueExamples:'示例对话',chatHistory:'对话历史',enhanceDefinitions:'补充角色细节',jailbreak:'后置指令',nsfw:'补充指令'};
 const order=()=>pm.getPromptOrderForCharacter(pm.activeCharacter);
-const presetKeys=['wi_format','scenario_format','personality_format','new_chat_prompt','new_example_chat_prompt','continue_nudge_prompt','names_behavior','squash_system_messages'];
-let standardPreset=true,reader=false;
-function selectReader(){
- window.pocketNativeStory=standardPreset&&!reader;
- window.pocketPresetRegex=standardPreset?stock.regex_scripts.filter(r=>reader||r.scriptName!=='通用正文美化'):[];
+let presetKeys,standardPreset=true,hemini;
+function mount(){
+ const bridge={
+  settings:o,
+  getSelectedPresetName:()=>stock.name,
+  getCompletionPresetByName:()=>structuredClone({...stock,prompts:o.prompts,prompt_order:o.prompt_order,extensions:o.extensions}),
+  savePreset:async()=>{keep();await refreshStory()},
+  context:ctx=>({...ctx,getPresetManager:()=>bridge,chatCompletionSettings:o,
+    extensionSettings:{...ctx.extensionSettings,preset_allowed_regex:{openai:[o.preset_settings_openai]}}}),
+  legacyCut:cut,notify:say,
+  summarize:async(systemPrompt,text,model)=>(await post('/pocket/summary',{systemPrompt,text,model})).text,
+  summaryConfig:()=>extension_settings.pocketVolumes,
+  saveSummaryConfig:value=>{extension_settings.pocketVolumes=value;st.saveSettingsDebounced()},
+  readProtocol:key=>extension_settings.pocketProtocol?.[key],
+  saveProtocol:(key,value)=>{(extension_settings.pocketProtocol??={})[key]=value;st.saveSettingsDebounced()}
+ };
+ hemini=mountHemini(bridge);
 }
 async function refreshStory(){
  if(!playing()||busy())return;
@@ -320,42 +339,50 @@ function applyPreset(p){
  if(!Array.isArray(p.prompts)||!Array.isArray(list)||!list.some(t=>t.identifier==='chatHistory'))throw Error();
  const prompts=structuredClone(p.prompts);
  for(const item of stock.prompts)if(labels[item.identifier]&&!prompts.find(t=>t.identifier===item.identifier))prompts.push(structuredClone(item));
- standardPreset=standard;selectReader();
+ hemini?.dispose();hemini=null;
+ standardPreset=standard;
+ window.pocketHemini=standard;window.pocketNativeStory=standard;
+ const rules=standard?structuredClone(stock.regex_scripts):[];
+ for(const r of rules)if(typeof p.regexFlags?.[r.id]==='boolean')r.disabled=p.regexFlags[r.id];
+ window.pocketPresetRegex=rules;
+ o.extensions={...o.extensions,regex_scripts:rules};
  for(const key of presetKeys)o[key]=p[key]??stock[key];
- pm.setPrompts(prompts);order().splice(0,order().length,...structuredClone(list));pm.render(false);
+ pm.setPrompts(prompts);
+ o.prompt_order=structuredClone(stock.prompt_order);
+ for(const row of o.prompt_order)row.order=structuredClone(list);
+ pm.render(false);
+ if(standard)mount();
 }
 function keep(){
- const saved={stockVersion:standardPreset?stock.name:null,name:localStorage.getItem('presetName'),prompts:o.prompts,prompt_order:[{order:order()}],reader};
- for(const k of presetKeys)saved[k]=o[k];
- extension_settings.pocketReading={reader,name:saved.name,stockVersion:saved.stockVersion};
- localStorage.setItem('pocketPreset',JSON.stringify(saved));
+ const regexFlags=Object.fromEntries(window.pocketPresetRegex.map(r=>[r.id,!!r.disabled]));
+ const saved={engine:stock.name,stockVersion:standardPreset?stock.name:null,name:standardPreset?null:localStorage.getItem('presetName'),regexFlags};
+ extension_settings.pocketReading=saved;
+ try{localStorage.removeItem('pocketPreset')}catch{}
  st.saveSettingsDebounced();
 }
 function presets(){
- sheet('提示词预设','<div class="bar"><strong>'+escapeText(localStorage.getItem('presetName')||'v0.86')+'</strong>'+btn('restore','rotate-left',' 默认')+btn('newpreset','upload',' 导入')+'</div><p>排版立即生效。提示词开关影响下一次回复。</p><input id="filter" type="search" placeholder="查找条目，如日轻、对白"><div id="toggles"></div>');
+ sheet('提示词预设','<div class="bar"><strong>'+escapeText(standardPreset?stock.name:extension_settings.pocketReading?.name)+'</strong>'+btn('restore','rotate-left',' 默认')+btn('newpreset','upload',' 导入')+'</div>'+(standardPreset?btn('panel','sliders',' Hemini 设置'):'')+(cut()?btn('legacy','book',' 原有故事记忆'):'')+'<p>开关会影响下一次回复。</p><input id="filter" type="search" placeholder="查找条目，如轻小说、对白"><div id="toggles"></div>');
+ if($('#panel'))act('#panel',()=>{hide();hemini.open()});
+ if($('#legacy'))act('#legacy',legacyMemory);
  act('#restore',()=>{applyPreset(stock);localStorage.removeItem('presetName');keep();presets();refreshStory()});
  act('#newpreset',()=>upload('.json',async f=>{
   try{const data=JSON.parse(await f.text());applyPreset(data);localStorage.setItem('presetName',f.name.replace(/\.json$/i,''));keep();presets();refreshStory()}catch{say('请选择含提示词和排序的 ST 聊天补全预设')}
  }));
  if(standardPreset){
   const label=document.createElement('label');
-  label.innerHTML='<div>正文美化 · 阅读框<small>关闭时直接显示正文，对话高亮。保留卡片自带的界面。</small></div><input id="readerMode" type="checkbox" role="switch">';
-  const box=label.lastChild;box.checked=reader;
-  box.onchange=async()=>{
-   if(busy()){box.checked=reader;return say('请等当前回复完成')}
-   reader=box.checked;selectReader();keep();box.disabled=true;
-   try{await refreshStory()}finally{box.disabled=false}
-  };
+  label.innerHTML='<div>随卡补充变量规则<small>信任并启用脚本后生效。使用独立模型更新变量时可关闭。</small></div><input type="checkbox" role="switch">';
+  const box=label.lastChild;box.checked=extension_settings.pocketAutoMVU!==false;
+  box.onchange=()=>{extension_settings.pocketAutoMVU=box.checked;st.saveSettingsDebounced()};
   $('#toggles').append(label);
  }
  const rows=order().map(i=>[i,o.prompts.find(p=>p.identifier===i.identifier)]).filter(([,p])=>p);
  $('#filter').oninput=()=>{for(const label of $('#toggles').children)label.hidden=!label.textContent.toLowerCase().includes($('#filter').value.trim().toLowerCase())};
- rows.sort((a,b)=>Number(b[1].name?.includes('日轻')||0)-Number(a[1].name?.includes('日轻')||0));
  for(const [item,p] of rows){
   const k=item.identifier;if(!p.marker&&!p.content&&['jailbreak','nsfw'].includes(k))continue;
   if(!p.content && !p.marker && p.name?.startsWith('--/'))continue;
-  const label=document.createElement('label');label.innerHTML='<div>'+escapeText(standardPreset&&p.name==='⚙️格式要求(正文美化)'?'提示词 · 正文格式规范':p.name?.includes('日轻')?'文风 · 日本轻小说（日轻）':p.name||labels[k]||k)+'</div><input type="checkbox" role="switch">';
-  const box=label.lastChild;box.checked=!!item.enabled;box.disabled=k==='chatHistory';box.onchange=()=>{item.enabled=box.checked;keep()};
+  const label=document.createElement('label');label.innerHTML='<div>'+escapeText(p.name||labels[k]||k)+'</div><input type="checkbox" role="switch">';
+  const box=label.lastChild;box.entry=item;box.checked=!!item.enabled;box.disabled=k==='chatHistory';box.onchange=()=>{if(standardPreset)switchEntry(order(),item,box.checked);else item.enabled=box.checked;
+   keep();for(const el of $('#toggles').querySelectorAll('input'))if(el.entry)el.checked=el.entry.enabled};
   $('#toggles').append(label)
  }
 }
@@ -379,7 +406,7 @@ async function redo(){
 }
 function tools(){
  if(busy())return say('请等待当前回复完成');
- sheet('故事选项',btn('changeModel','microchip','切换模型')+btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('rewind','code-branch','回溯到指定楼层')+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
+ sheet('故事选项',btn('changeModel','microchip','切换模型')+btn('cardPrefs','book-open','卡片设置 · 世界书')+(profile(current())?btn('pure','heart','纯爱救赎 · 新开一局'):'')+(st.chat.length===1&&st.chat[0].swipes?.length>1?btn('openings','book','选择开场'):btn('redo','rotate-right','重新生成'))+btn('rewind','code-branch','回溯到指定楼层')+btn('plain','align-left','查看上一条正文 · 纯文字')+btn('mem','book-open','故事记忆与总结')+btn('entries','list','预设条目与导入')+btn('history','clock-rotate-left','历史对话')+btn('fresh','pen','新建对话')+btn('personBtn','user','玩家称呼')+btn('manageScripts','puzzle-piece','卡片脚本')+btn('retryCard','rotate','重新加载本卡')+btn('switch','plug','切换连接'));
  act('#changeModel',switchModel);
  act('#cardPrefs',bookSettings);if($('#pure'))act('#pure',pureDialog);act('#manageScripts',manageScripts);act('#personBtn',rename);if($('#openings'))act('#openings',openings);else act('#redo',redo);
  act('#rewind',()=>rewindList());
@@ -390,7 +417,7 @@ function tools(){
   sheet('纯文字正文','<div class="story"></div>');
   $('.entries .story').textContent=text;
  });
- act('#retryCard',reloadCard);act('#mem',memory);act('#switch',()=>{hide();setup()});
+ act('#retryCard',reloadCard);act('#mem',memory);act('#entries',presets);act('#switch',()=>{hide();setup()});
  act('#history',async()=>{
   const chats=await st.getPastCharacterChats();sheet('历史对话','');
   for(const f of chats){const b=document.createElement('button');const name=f.file_name.replace(/\.jsonl$/,'');b.textContent=(name===st.getCurrentChatId()?'当前 · ':'')+name.replace(st.name2+' - ','')+' · '+(f.chat_items||0)+' 条';b.onclick=async()=>{if(busy())return;hide();if(name===st.getCurrentChatId())return;opening=true;try{await st.openCharacterChat(name);fold()}finally{opening=false;status()}};$('.entries').append(b)}
@@ -406,19 +433,27 @@ export async function start(){
   for(const list of lists)override(list,world,st.chat_metadata.pocketBook,spec);
  };
  view=root.firstChild;modal=$('#shade');note=$('#msg');
- window.pocketCompact=()=>compact();window.pocketCut=cut;window.pocketMemory=()=>cut()?record().text:'';window.pocketBack=back;
+ window.pocketCompact=()=>standardPreset?undefined:compact();window.pocketCut=cut;window.pocketMemory=()=>{
+  const earlier=cut()?record().text:'';
+  const archive=standardPreset?[]:st.chat_metadata?.hemini_summary?.volumes?.filter(v=>!v.invalid&&v.to<st.chat.length).map(v=>v.summary);
+  return [earlier,...(archive||[])].filter(Boolean).join('\n')
+ };window.pocketBack=back;
  stock=await (await fetch('/pocket.json')).json();
+ presetKeys=Object.keys(stock).filter(k=>!['name','regex_scripts','prompts','prompt_order'].includes(k));
+ window.pocketAdapt=(chat,type)=>{
+  const trusted=extension_settings.tavern_helper?.script?.enabled?.characters?.includes(st.characters[st.this_chid]?.avatar);
+  if(standardPreset)adaptStory(chat,type,current(),trusted&&extension_settings.pocketAutoMVU!==false,stock);
+ };
+ const prefs=extension_settings.pocketReading;
+ const saved=prefs?.engine===stock.name && o.prompts?.length && order().length;
+ if(saved && prefs.name)localStorage.setItem('presetName',prefs.name);
+ else localStorage.removeItem('presetName');
+ if(!saved&&prefs?.name&&prefs.stockVersion==null&&!/^(?:NY|v0[.]86)/i.test(prefs.name))
+  extension_settings.pocketPriorImport={name:prefs.name,prompts:o.prompts,prompt_order:o.prompt_order};
  try{
-  const prefs=extension_settings.pocketReading;
-  let p=JSON.parse(localStorage.getItem('pocketPreset'));
-  if(!p&&prefs&&o.prompts?.length){
-   p={...prefs,prompts:o.prompts,prompt_order:[{order:order()}]};
-   for(const key of presetKeys)p[key]=o[key];
-   if(p.name)localStorage.setItem('presetName',p.name);
-  }
-  reader=p?.reader===true;
-  applyPreset(p&&(p.name||p.stockVersion===stock.name)?p:stock);
- }catch{applyPreset(stock)}
+  applyPreset(saved?{...o,...prefs,prompt_order:[{order:order()}]}:stock);
+ }catch(error){console.warn(error);applyPreset(stock)}
+ keep();
  config=await post('/pocket/config');config.ready?gallery():setup();
  const retry=sessionStorage.getItem('pocketRetry');
  sessionStorage.removeItem('pocketRetry');
@@ -597,7 +632,7 @@ function rewindList(end=st.chat.length){
  function more(){
   const start=Math.max(0,end-36);
   for(let i=end-1;i>=start;i--){
-   const m=st.chat[i];if(m.is_system)continue;
+   const m=st.chat[i];if(m.is_system&&!m.extra?.hemini_archive)continue;
    const b=document.createElement('button');b.textContent='#'+i+'　'+excerpt(m);
    b.onclick=()=>rewindDialog(i);list.append(b);
   }

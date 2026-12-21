@@ -17,5 +17,12 @@
   "https://testingcf.jsdelivr.net/npm/compare-versions/+esm": "83b186a3f907.js",
   "https://testingcf.jsdelivr.net/npm/jsonrepair/+esm": "3c7c77923670.js",
   "https://testingcf.jsdelivr.net/npm/fflate/+esm": "e927e698a1fc.js",
-  "https://testingcf.jsdelivr.net/gh/tangquanghuy/linjiang-glass@main/public/reading/reading.bab922d8.css": "dc113e4b3378.css"
+  "https://testingcf.jsdelivr.net/gh/tangquanghuy/linjiang-glass@main/public/reading/reading.bab922d8.css": "dc113e4b3378.css",
+  "https://code.jquery.com/jquery-3.6.0.min.js": "7490bae05005.js",
+  "https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js": "47228bf77d08.js",
+  "https://unpkg.com/react@18.3.1/umd/react.production.min.js": "43f54e4d141d.js",
+  "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js": "f883a8b19a44.js",
+  "https://unpkg.com/@babel/standalone@7.23.5/babel.min.js": "22ece523bb8a.js",
+  "https://testingcf.jsdelivr.net/npm/jquery": "8c616cf01259.js",
+  "https://testingcf.jsdelivr.net/npm/lodash": "47228bf77d08.js"
 }

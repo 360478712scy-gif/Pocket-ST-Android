@@ -34,7 +34,7 @@ patch('public/index.html',[('</head>','<link rel="stylesheet" href="/pocket.css"
 patch('public/script.js',[
  ('    const metadata = { ...chat_metadata, ...(withMetadata || {}) };', """    const branchSnapshot = withMetadata?.main_chat && Array.isArray(chatData);
     if (!chatName && !chatData && mesId === undefined) rememberChatVars(chat_metadata, chat.at(-1));
-    const metadata = branchSnapshot ? rewindMetadata(chat_metadata, withMetadata, chatData)
+    const metadata = branchSnapshot ? rewindMetadata(chat_metadata, withMetadata, chatData, chat)
         : { ...chat_metadata, ...(withMetadata || {}) };"""),
  ('            this.messageId = await this.onStartStreaming(this.firstMessageText);', """            this.pocketLength = chat.length;
             if (['swipe','continue'].includes(this.type)) this.pocketPrevious = structuredClone(chat.at(-1));
@@ -112,6 +112,7 @@ patch('public/scripts/openai.js',[
                     return;
                 }"""),
 ('await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);',"""await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);
+    if (!dryRun) window.pocketAdapt?.(eventData.chat,type);
     const summary=window.pocketMemory?.();
     if(summary)eventData.chat.unshift({role:'system',content:'【已归档的前情】\\n'+summary});""")])
 api=d/'public/scripts/openai.js'
@@ -136,8 +137,13 @@ shutil.copyfile('extras/urls.json',d/'public/modules.json')
 tts=d/'public/scripts/extensions/tts/system.js'
 tts.write_text(tts.read_text().replace('if (isMobile()) {',"if (isMobile() && typeof SpeechSynthesisUtterance !== 'undefined') {"))
 patch('public/scripts/extensions/regex/engine.js',[
- ("import { regexFromString }", "import { singleStory } from '../../../pocket.story.js';\nimport { regexFromString }"),
+ ("import { regexFromString }", "import { displayRules, displayState } from '../../../pocket.compat.js';\nimport { singleStory } from '../../../pocket.story.js';\nimport { regexFromString }"),
+ ("    const allRegex = getRegexScripts({ allowedOnly: true });", "    let allRegex = getRegexScripts({ allowedOnly: true });"),
  ("    allRegex.forEach((script) => {", """    if (isMarkdown && !isPrompt && placement === regex_placement.AI_OUTPUT) {
+        if (window.pocketHemini) {
+            allRegex = displayRules(allRegex, window.pocketPresetRegex, finalString);
+            finalString = displayState(finalString, allRegex, window.pocketPresetRegex);
+        }
         finalString = singleStory(finalString, allRegex);
         if (window.pocketNativeStory) finalString = finalString.replace(/<[/]?now_plot>/gi, '');
     }

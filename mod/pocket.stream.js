@@ -2,7 +2,7 @@
 // runs the display regexes and mounts interactive card frames.
 export function previewText(value){
  let text=value.replace(/<!--[\s\S]*?(?:-->|$)/g,'')
-  .replace(/<(think(?:ing)?|draft|analysis|review|dice_calculation|scene_time|summary|action|updatevariable|variables|statusblock|script|style|details)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,'')
+  .replace(/<(think(?:ing)?|draft|analysis|review|dice_calculation|scene_time|summary|action|jsonpatch|clock|mind_veil|mind_log|options|updatevariable|variables|statusblock|script|style|details)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,'')
   .replace(/^\s*\x60{3}(?:html|json|xml|javascript|js)\s*[\s\S]*?(?:\x60{3}|$)/gim,'');
  const plot=text.match(/<now_plot\b[^>]*>([\s\S]*?)(?:<\/now_plot\s*>|$)/i);
  if(plot)text=plot[1];

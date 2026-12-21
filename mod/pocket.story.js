@@ -13,7 +13,7 @@ export function singleStory(text, rules) {
 
 export function plainStory(raw) {
     const clean = raw.replace(/<!--[\s\S]*?(?:-->|$)/g,'')
-        .replace(/<(draft|think(?:ing)?|analysis|script|style|status|options|summary|updatevariable|action|review|details|scene_time)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,'')
+        .replace(/<(draft|think(?:ing)?|analysis|script|style|status|summary|jsonpatch|clock|mind_veil|mind_log|options|updatevariable|action|review|details|scene_time)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,'')
         .replace(/\x60{3}(?:html|js|javascript|json)\b[\s\S]*?(?:\x60{3}|$)/gi,'');
     const bodies = [...clean.matchAll(/<(now_plot|content)>([\s\S]*?)(?:<\/\1>|$)/gi)];
     return (bodies.length ? bodies.map(m=>m[2]) : [clean]).map(text=>text.replace(/<[^>]*>/g,'').trim()).filter(Boolean).join('\n\n');
