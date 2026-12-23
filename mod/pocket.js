@@ -1,4 +1,4 @@
-import {mountHemini} from './pocket.hemini.js';
+import {fitPhone,panel,stock,presetKeys,selectNativePreset} from './pocket.hemini.js';
 import {adaptStory,switchEntry} from './pocket.compat.js';
 import {branchChat} from './scripts/bookmarks.js';
 import {extension_settings} from './scripts/extensions.js';
@@ -14,7 +14,7 @@ const $=sel=>document.querySelector(sel);
 const escapeText=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icon=x=>'<i aria-hidden="true" class="fa-solid fa-'+x+'"></i>';
 const btn=(id,x,label='')=>'<button type="button" id="'+id+'">'+icon(x)+label+'</button>';
-let root,view,modal,note,config,timer,compacting=false,opening=false,stock;
+let root,view,modal,note,config,timer,compacting=false,opening=false;
 const playing=()=>document.body.classList.contains('reading');
 const busy=()=>compacting||opening||st.isGenerating();
 const act=(id,fn)=>$(id).onclick=async e=>{try{await fn(e)}catch(err){console.warn(err);say('操作未完成，请稍后重试')}};
@@ -29,7 +29,7 @@ function sheet(title,html){
  modal.hidden=false;act('#dismiss',hide);modal.onclick=e=>{if(e.target===modal)hide()};
 }
 const brand='<b class="brand">'+icon('book-open')+' 口袋酒馆</b>';
-const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.8.1</a>';
+const update='<a id="updates" href="https://github.com/360478712scy-gif/Pocket-ST-Android/releases/latest">'+icon('circle-arrow-up')+' 检查更新 · v0.8.2</a>';
 const defaultModel='gemini-4-hydrogen';
 const selectedModel=()=>config[config.provider==='vertex'?'vertexModel':'relayModel']||defaultModel;
 const modelNames={'gemini-4-hydrogen-free':'Gemini 4H 福利版','gemini-4-hydrogen':'Gemini 4H','gemini-4-neon':'Gemini 4 Neon',
@@ -310,57 +310,50 @@ function legacyMemory(){
 }
 const labels={main:'主提示词',worldInfoBefore:'世界书 · 前置',worldInfoAfter:'世界书 · 后置',charDescription:'角色设定',charPersonality:'人物性格',scenario:'场景',personaDescription:'玩家设定',dialogueExamples:'示例对话',chatHistory:'对话历史',enhanceDefinitions:'补充角色细节',jailbreak:'后置指令',nsfw:'补充指令'};
 const order=()=>pm.getPromptOrderForCharacter(pm.activeCharacter);
-let presetKeys,standardPreset=true,hemini;
-function mount(){
- const bridge={
-  settings:o,
-  getSelectedPresetName:()=>stock.name,
-  getCompletionPresetByName:()=>structuredClone({...stock,prompts:o.prompts,prompt_order:o.prompt_order,extensions:o.extensions}),
-  savePreset:async(_name,_preset,options)=>{keep();if(options?.redraw)await refreshStory()},
-  context:ctx=>({...ctx,getPresetManager:()=>bridge,chatCompletionSettings:o,
-    extensionSettings:{...ctx.extensionSettings,preset_allowed_regex:{openai:[o.preset_settings_openai]}}}),
-  legacyCut:cut,notify:say,
-  summarize:async(systemPrompt,text,model)=>(await post('/pocket/summary',{systemPrompt,text,model})).text,
-  summaryConfig:()=>extension_settings.pocketVolumes,
-  saveSummaryConfig:value=>{extension_settings.pocketVolumes=value;st.saveSettingsDebounced()},
-  readProtocol:key=>extension_settings.pocketProtocol?.[key],
-  saveProtocol:(key,value)=>{(extension_settings.pocketProtocol??={})[key]=value;st.saveSettingsDebounced()}
- };
- hemini=mountHemini(bridge);
-}
+let standardPreset=true,hemini;
 async function refreshStory(){
  if(!playing()||busy())return;
  const start=Number($('#chat .mes[mesid]')?.getAttribute('mesid')||0);
  await st.redisplayChat({startIndex:start,fade:false});fold();
 }
 function applyPreset(p){
- const standard=p===stock||p.stockVersion===stock.name;
+ const standard=p===stock;
  let list=p.prompt_order?.find(t=>t.character_id===100001)?.order||p.prompt_order?.at(-1)?.order;
  if(!Array.isArray(p.prompts)||!Array.isArray(list)||!list.some(t=>t.identifier==='chatHistory'))throw Error();
  const prompts=structuredClone(p.prompts);
  for(const item of stock.prompts)if(labels[item.identifier]&&!prompts.find(t=>t.identifier===item.identifier))prompts.push(structuredClone(item));
- hemini?.dispose();hemini=null;
+ hemini=null;
  standardPreset=standard;
  window.pocketHemini=standard;window.pocketNativeStory=standard;
- const rules=standard?structuredClone(stock.regex_scripts):[];
+ const rules=standard?structuredClone(stock.extensions.regex_scripts):[];
  for(const r of rules)if(typeof p.regexFlags?.[r.id]==='boolean')r.disabled=p.regexFlags[r.id];
- window.pocketPresetRegex=rules;
- o.extensions={...o.extensions,regex_scripts:rules};
+
+ o.extensions=standard?{...structuredClone(stock.extensions),regex_scripts:rules}:{regex_scripts:[]};
  for(const key of presetKeys)o[key]=p[key]??stock[key];
  pm.setPrompts(prompts);
  o.prompt_order=structuredClone(stock.prompt_order);
  for(const row of o.prompt_order)row.order=structuredClone(list);
  pm.render(false);
- if(standard)mount();
+ selectNativePreset(standard,window.SillyTavern.getContext());
+ if(standard)hemini=panel;
+}
+function syncPresetName(){
+ const version=window.__heminiPanelRuntime?.getUpdater?.()?.getState?.().version;
+ if(version&&stock.name!=='Hemini '+version){
+  const current=window.SillyTavern.getContext().getPresetManager('openai').getCompletionPresetByName('Hemini');
+  if(current?.extensions?.tavern_helper)Object.assign(stock,{name:'Hemini '+version,
+   prompts:current.prompts,prompt_order:current.prompt_order,extensions:current.extensions});
+ }
 }
 function keep(){
- const regexFlags=Object.fromEntries(window.pocketPresetRegex.map(r=>[r.id,!!r.disabled]));
+ const regexFlags=Object.fromEntries((window.pocketPresetRegex||[]).map(r=>[r.id,!!r.disabled]));
  const saved={engine:stock.name,stockVersion:standardPreset?stock.name:null,name:standardPreset?null:localStorage.getItem('presetName'),regexFlags};
  extension_settings.pocketReading=saved;
  try{localStorage.removeItem('pocketPreset')}catch{}
  st.saveSettingsDebounced();
 }
 function presets(){
+ if(standardPreset)syncPresetName();
  sheet('提示词预设','<div class="bar"><strong>'+escapeText(standardPreset?stock.name:extension_settings.pocketReading?.name)+'</strong>'+btn('restore','rotate-left',' 默认')+btn('newpreset','upload',' 导入')+'</div>'+(standardPreset?btn('panel','sliders',' Hemini 设置'):'')+(cut()?btn('legacy','book',' 原有故事记忆'):'')+'<p>开关会影响下一次回复。</p><input id="filter" type="search" placeholder="查找条目，如轻小说、对白"><div id="toggles"></div>');
  if($('#panel'))act('#panel',()=>{hide();hemini.open()});
  if($('#legacy'))act('#legacy',legacyMemory);
@@ -426,7 +419,7 @@ function tools(){
 }
 export async function start(){
  root=document.createElement('div');root.id='pocket';root.innerHTML='<main></main><div id="shade" hidden></div><div id="msg" hidden></div>';document.body.append(root);
- window.pocketOpening=firstPage;
+ fitPhone();window.pocketOpening=firstPage;
  window.pocketWorld=(...lists)=>{
   const world=current()?.extensions?.world;
   const spec=pureProfile();
@@ -438,21 +431,17 @@ export async function start(){
   const archive=standardPreset?[]:st.chat_metadata?.hemini_summary?.volumes?.filter(v=>!v.invalid&&v.to<st.chat.length).map(v=>v.summary);
   return [earlier,...(archive||[])].filter(Boolean).join('\n')
  };window.pocketBack=back;
- stock=await (await fetch('/pocket.json')).json();
- presetKeys=Object.keys(stock).filter(k=>!['name','regex_scripts','prompts','prompt_order'].includes(k));
+ Object.defineProperty(window,'pocketPresetRegex',{configurable:true,get:()=>o.extensions?.regex_scripts||[]});
  window.pocketAdapt=(chat,type)=>{
   const trusted=extension_settings.tavern_helper?.script?.enabled?.characters?.includes(st.characters[st.this_chid]?.avatar);
   if(standardPreset)adaptStory(chat,type,current(),trusted&&extension_settings.pocketAutoMVU!==false,stock);
  };
  const prefs=extension_settings.pocketReading;
- const saved=prefs?.engine===stock.name && o.prompts?.length && order().length;
- if(saved && prefs.name)localStorage.setItem('presetName',prefs.name);
- else localStorage.removeItem('presetName');
- if(!saved&&prefs?.name&&prefs.stockVersion==null&&!/^(?:NY|v0[.]86)/i.test(prefs.name))
-  extension_settings.pocketPriorImport={name:prefs.name,prompts:o.prompts,prompt_order:o.prompt_order};
- try{
-  applyPreset(saved?{...o,...prefs,prompt_order:[{order:order()}]}:stock);
- }catch(error){console.warn(error);applyPreset(stock)}
+ standardPreset=o.preset_settings_openai==='Hemini';
+ window.pocketHemini=window.pocketNativeStory=standardPreset;
+ hemini=standardPreset?panel:null;
+ if(standardPreset)localStorage.removeItem('presetName');
+ else if(prefs?.name)localStorage.setItem('presetName',prefs.name);
  keep();
  config=await post('/pocket/config');config.ready?gallery():setup();
  const retry=sessionStorage.getItem('pocketRetry');

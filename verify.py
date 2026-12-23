@@ -18,14 +18,13 @@ with zipfile.ZipFile(apk) as outer:
     data=z.read(f)
     assert b'tEXtchara\0' not in data and b'tEXtccv3\0' not in data,f
   p=json.loads(z.read('public/pocket.json'))
-  assert not {'extensions','tavern_helper','api_key','reverse_proxy','proxy_password'} & set(p)
-  ids={a['identifier'] for a in p['prompt_order'][0]['order'] if a['enabled']}
-  assert p['name']=='Hemini 1.1.3' and len(p['prompts'])==45 and len(p['regex_scripts'])==18
-  assert {'main','chatHistory','addon_guided_options','hemini_dynamic_guard'} <= ids
-  assert all(r['scriptName'].startswith('Hemini') for r in p['regex_scripts'])
-  assert b'const summaryEngine' in z.read('public/pocket.hemini.js')
+  assert z.read('public/pocket.json')==Path('mod/preset.json').read_bytes()
+  assert hashlib.sha256(z.read('public/pocket.json')).hexdigest()=='2e7bf1601b349b38595030956a9b885f6b63e92ba77507b05b2be746d88673cd'
+  assert not {'api_key','proxy_password'} & set(p)
+  assert len(p['prompts'])==45 and len(p['extensions']['regex_scripts'])==18
+  assert 'updaterEngine.start();' in p['extensions']['tavern_helper']['scripts'][0]['content']
+  assert b'installPreset(data,settings)' in z.read('public/script.js')
   settings=json.loads(z.read('default/content/settings.json'))['oai_settings']
-  assert settings['prompts']==p['prompts'] and settings['prompt_order']==p['prompt_order']
-  assert json.loads(z.read('default/content/settings.json'))['oai_settings']['custom_model']=='gemini-4-hydrogen'
+  assert settings['custom_model']=='gemini-4-hydrogen'
   print('PASS empty library, module inventory, preset, default model')
 print(hashlib.sha256(apk.read_bytes()).hexdigest(),apk.name)

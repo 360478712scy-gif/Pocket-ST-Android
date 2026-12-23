@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import {adaptStory,displayRules,displayState,switchEntry} from './mod/pocket.compat.js';
 import {previewText} from './mod/pocket.stream.js';
 import {rewindMetadata} from './mod/pocket.rewind.js';
-import {mountHemini} from './mod/pocket.hemini.js';
-assert.equal(typeof mountHemini,'function');
+import {installPreset} from './mod/pocket.hemini.js';
+assert.equal(typeof installPreset,'function');
 const preset=JSON.parse(fs.readFileSync('mod/preset.json'));
-const rules=preset.regex_scripts;
+const rules=preset.extensions.regex_scripts;
 const card={extensions:{tavern_helper:{scripts:[{enabled:true,content:'MagVarUpdate/artifact/bundle.js'}]},
     regex_scripts:[{findRegex:'<options>',markdownOnly:true,placement:[2]}]}};
 const raw='<clock>12:00</clock>正文<UpdateVariable><JSONPatch>[]</JSONPatch></UpdateVariable>';

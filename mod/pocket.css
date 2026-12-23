@@ -197,3 +197,6 @@ body.reading:has(.pocket-stream) #pocket main,body.reading:has(.pocket-stream) #
 #pocket #modelRows small{display:block;margin:2px 0 0;font-weight:400;font-size:12px}
 #pocket #modelRows .chosen{background:#a6afff24;color:#e4e8ff;box-shadow:inset 0 0 0 1px #b4bcff45}
 #pocket #modelNote{margin:8px 0 14px}
+
+/* Anchor the original preset bar above the mobile composer. */
+#sheld #form_sheld > #hemini-quickbar-host{display:block;width:100%;min-width:0;margin:0 0 6px;position:relative}

@@ -26,12 +26,12 @@ n='default/content/settings.json';s=read(n)
 s.update(firstRun=False,main_api='openai',username='我',max_context=65536,amount_gen=8192)
 s['power_user'].update(auto_connect=False,auto_load_chat=False,chat_width=100)
 a=s['oai_settings'];a.update(chat_completion_source='custom',custom_model='gemini-4-hydrogen',custom_url='https://pocket.invalid/v1',max_context_unlocked=True,openai_max_context=65536,openai_max_tokens=8192,stream_openai=True)
-preset=json.loads(Path('mod/preset.json').read_text())
-a.update({k:v for k,v in preset.items() if k not in ['name','regex_scripts']})
 s['power_user']['world_import_dialog']=False
 save(n,s)
 patch('public/index.html',[('</head>','<link rel="stylesheet" href="/pocket.css"><script>localStorage.setItem("language","zh-cn")</script></head>')])
 patch('public/script.js',[
+ ('        settings = JSON.parse(data.settings);', '''        settings = JSON.parse(data.settings);
+        await import('./pocket.hemini.js').then(m=>m.installPreset(data,settings));'''),
  ('    const metadata = { ...chat_metadata, ...(withMetadata || {}) };', """    const branchSnapshot = withMetadata?.main_chat && Array.isArray(chatData);
     if (!chatName && !chatData && mesId === undefined) rememberChatVars(chat_metadata, chat.at(-1));
     const metadata = branchSnapshot ? rewindMetadata(chat_metadata, withMetadata, chatData, chat)
@@ -124,7 +124,7 @@ for x in Path('extras').glob('*'):
   dst=d/'public/scripts/extensions/third-party'/x.name
   if not dst.exists():shutil.copytree(x,dst)
 shutil.copyfile('build/mvu.js',d/'public/mvu.js')
-save('public/pocket.json',preset)
+shutil.copyfile('mod/preset.json',d/'public/pocket.json')
 shutil.copyfile('mod/card.js',d/'src/pocket-card.js')
 patch('src/endpoints/characters.js',[
  ('async function importFromJson(', "import { normalizeCard } from '../pocket-card.js';\nasync function importFromJson("),
